@@ -24,7 +24,7 @@ export const GAITS = {
 const cache = new Map();
 export function load(id, near) {
   const key = id + (near ? '' : '.lo');
-  if (!cache.has(key)) cache.set(key, fetch(new URL(`../models/${key}.json`, import.meta.url)).then(r => (r.ok ? r.json().then(bytes) : Promise.reject(new Error(`${key}: ${r.status}`)))).then(parse).catch(e => (cache.delete(key), Promise.reject(e))));
+  if (!cache.has(key)) cache.set(key, fetch(new URL(`../${near ? 'models' : 'models-far'}/${key}.json`, import.meta.url)).then(r => (r.ok ? r.json().then(bytes) : Promise.reject(new Error(`${key}: ${r.status}`)))).then(parse).catch(e => (cache.delete(key), Promise.reject(e))));
   return cache.get(key);
 }
 // the models travel as base64 text
