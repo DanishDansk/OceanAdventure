@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Deep Time</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="menu loading">
+<script>
+  // When the start screen (index.html) runs this game, use the page features it passes on.
+  try {
+    if (parent !== window && parent.bridge) window.claude = parent.bridge;
+  } catch {}
+  const switchGame = () => (parent !== window ? parent.postMessage('switch', '*') : (location.href = 'index.html'));
+</script>
+<canvas id="sea" aria-label="The sea"></canvas>
+<div id="dark"></div>
+
+<main id="menu">
+  <header>
+    <h1>Deep Time</h1>
+    <button id="switch" class="quiet" onclick="switchGame()">Switch game</button>
+    <nav id="tabs" aria-label="Kinds of animal"></nav>
+  </header>
+  <section id="card" aria-live="polite">
+    <h2 id="name">Great white shark</h2>
+    <p id="latin">Carcharodon carcharias</p>
+    <p id="fact"></p>
+    <div id="act"><button id="swim">Swim</button><button id="resume" class="quiet" hidden>Keep swimming</button><span><button id="prev" class="arrow" aria-label="Previous animal"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><button id="next" class="arrow" aria-label="Next animal"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button></span></div>
+    <div id="scale" aria-hidden="true"></div>
+    <dl id="nums"></dl>
+    <p id="how"></p>
+  </section>
+  <footer>
+    <ul id="strip" aria-label="Choose an animal"></ul>
+    <div id="tools"><button id="about" class="quiet">How real is it?</button><button class="quiet mute">Sound on</button></div>
+  </footer>
+</main>
+
+<div id="hud">
+  <div id="top"><button id="home">Main menu</button><span id="who"></span></div>
+  <div id="keys">
+    <button id="fast" aria-pressed="false">Fast-forward</button>
+    <button id="view">Change view</button>
+    <button id="ping" hidden>Click</button>
+    <button id="back" hidden>Back to today</button>
+  </div>
+  <div id="tag">
+    <p id="depth"><b>0</b> m</p>
+    <canvas id="trace" width="400" height="120" aria-hidden="true"></canvas>
+    <p id="read"></p>
+    <div class="bar" id="air"><span>Air</span><i><b></b></i></div>
+    <div class="bar" id="kick"><span>Sprint</span><i><b></b></i></div>
+  </div>
+  <div id="find" hidden><svg viewBox="0 0 24 24"><path d="M12 3 19 20l-7-4-7 4z"/></svg><span></span></div>
+  <div id="note" role="status"></div>
+  <div id="tip"></div>
+  <div id="stick"><i></i></div>
+  <button id="dash" aria-label="Sprint">Sprint</button>
+</div>
+
+<dialog id="info">
+  <h2 tabindex="-1" autofocus>How real is it?</h2>
+  <p><strong>Shape.</strong> Each animal is a solid 3D sculpture built to its species’ body proportions. Its weight is the sculpture’s own volume times its density, which lands close to published weights for the animals that have been weighed.</p>
+  <p><strong>Swimming.</strong> The tail makes the thrust and the skin makes the drag, in real units. Sharks bend side to side, whales and dolphins up and down. Most sharks have to keep moving to breathe. Air in a whale’s lungs shrinks as it dives, so it floats less the deeper it goes.</p>
+  <p><strong>Water.</strong> Red light goes first, then green, then blue, at measured rates. By about 1,000 m no daylight is left and the light you see is the camera’s own lamp.</p>
+  <p><strong>Estimates.</strong> Numbers marked “est.” have never been properly measured. Colours of extinct animals are guesses, because skin colour almost never survives.</p>
+  <p><strong>Made up.</strong> These animals would not all share one stretch of sea, and it is much busier with ships and divers than a real one. The pirate ship is three hundred years late. The fossils are placed where you can find them. Fast-forward speeds up time, not the animal. Clicks are drawn ten times slower than sound really travels, or you would never see them move. The camera also sees further than real water allows when the animal is huge, otherwise you would only see its tail.</p>
+  <h3>Controls</h3>
+  <p id="controls"></p>
+  <h3>Sources</h3>
+  <p>Cruising speeds: Watanabe and others 2015, PNAS. Shark depths: Andrzejaczek and others 2022, Science Advances. Leaps: Halsey and Iosilevskii 2020, Journal of Experimental Biology, and Johnston and others 2018. Hammerheads on their side: Payne and others 2016. Megalodon: Shimada and others 2025, Palaeontologia Electronica.</p>
+  <button id="shut">Close</button>
+</dialog>
+<noscript><p style="position:fixed;inset:0;display:grid;place-items:center">This game needs JavaScript.</p></noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
