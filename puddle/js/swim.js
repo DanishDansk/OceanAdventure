@@ -1,5 +1,5 @@
 // How Puddle moves, and how the camera follows him.
-import * as THREE from '../vendor/three.module.min.js';
+import * as THREE from '../../vendor/three.module.min.js';
 import { TAU, clamp, lerp, damp, smooth, wrap, turn } from './util.js';
 import { ground, slope, solidsNear, read, grass } from './world.js';
 import { U, waveAt } from './water.js';

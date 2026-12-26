@@ -18,7 +18,6 @@ const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
   F = v3(),
   T = v3(),
   N = v3(),
-  Q = new THREE.Quaternion(),
   E = new THREE.Euler(),
   S0 = 0.2; // below this Strouhal number the tail only feathers through the water
 
@@ -120,8 +119,10 @@ export class Body {
       const k = Math.min(1, dt * lag),
         // small animals could spin on the spot, which is no fun to steer
         cap = o.turn === undefined ? most : Math.min(most * 0.8, 1.15);
-      this.wy += ((o.turn ? o.turn * cap : clamp(dy * 1.9, -cap, cap)) - this.wy) * k;
-      this.wp += (clamp(dp * 1.7, -cap * 0.85, cap * 0.85) - this.wp) * k;
+      // a heavy body answers late, so it starts to straighten up before it gets there and does not swing past
+      const ahead = Math.max(0, 1.7 * Math.sqrt(1.9 / lag) - 1);
+      this.wy += ((o.turn ? o.turn * cap : clamp(dy * 1.9 - ahead * this.wy, -cap, cap)) - this.wy) * k;
+      this.wp += (clamp(dp * 1.7 - ahead * this.wp, -cap * 0.85, cap * 0.85) - this.wp) * k;
     }
     this.yaw = turn(this.yaw + this.wy * dt);
     this.pitch = clamp(this.pitch + this.wp * dt * (this.wet > 0.35 ? 1 : 0.6), -1.5, 1.5);
@@ -155,7 +156,12 @@ export class Body {
     const grip = clamp((0.5 * RHO * this.flat * (0.9 * v + 0.15) * 2.4) / M, 0, 12) * this.wet;
     N.multiplyScalar(1 - Math.exp(-grip * dt));
     this.vel.sub(N);
-    if (this.wet > 0.5 && v > 0.2) this.vel.addScaledVector(f, Math.min(N.length() * 0.35, 0.02 * v)); // a turn gives some of that back
+    if (this.wet > 0.5 && v > 0.2) {
+      // a turn gives some of that back, but never more speed than the body went into it with
+      this.vel.addScaledVector(f, Math.min(N.length() * 0.35, 0.02 * v));
+      const now = this.vel.length();
+      if (now > v) this.vel.multiplyScalar(v / now);
+    }
     // buoyancy and weight
     const atm = 1 + Math.max(-this.pos.y, 0) / 10.06,
       lung = sp.breath ? (sp.lung * M * 0.001 * 0.8 * (0.35 + 0.65 * this.air)) / atm : 0,

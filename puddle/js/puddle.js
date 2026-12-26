@@ -1,6 +1,6 @@
 // Puddle. A mudskipper: a small fish with eyes on top of his head, cheeks he can fill with water,
 // two strong front fins, and a sail on his back that goes up when he is pleased.
-import * as THREE from '../vendor/three.module.min.js';
+import * as THREE from '../../vendor/three.module.min.js';
 import { TAU, clamp, lerp, damp, smooth, turn, rng } from './util.js';
 import { U, material } from './water.js';
 import { Shape, skin, round, spot, creature, along, hex, mix } from './shapes.js';

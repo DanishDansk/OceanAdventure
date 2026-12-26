@@ -727,7 +727,25 @@ claude-share {
   -webkit-touch-callout: default;
 }
 
-#switch {
+#news h3 {
+  margin: 14px 0 2px;
+  font-size: 22px;
+}
+#news h3 small {
+  display: block;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: #3b6c78;
+}
+.notes {
+  margin: 6px 0 0;
+  padding-left: 22px;
+}
+.notes li + li {
+  margin-top: 5px;
+}
+#switch,
+#newsb {
   position: fixed;
   top: var(--t);
   left: var(--l);
@@ -740,7 +758,12 @@ claude-share {
   font: 700 17px/1.2 'Sour Gummy', system-ui, sans-serif;
   cursor: pointer;
 }
-#switch:hover {
+#newsb {
+  left: auto;
+  right: var(--r);
+}
+#switch:hover,
+#newsb:hover {
   background: rgba(5, 50, 66, 0.8);
 }
 

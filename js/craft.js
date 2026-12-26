@@ -192,6 +192,13 @@ class Shape {
   }
 }
 
+// more rings of skin than an outline was drawn with, so a body comes out round
+const fine = (pts, n) => Array.from({ length: n }, (_, i) => {
+  const t = (i / (n - 1)) * (pts.length - 1), k = Math.min(Math.floor(t), pts.length - 2), f = t - k,
+    P = j => pts[clamp(k + j, 0, pts.length - 1)];
+  return [0, 1, 2, 3].map(q => { const a = P(-1)[q], b = P(0)[q], c2 = P(1)[q], d = P(2)[q]; return b + 0.5 * f * (c2 - a + f * (2 * a - 5 * b + 4 * c2 - d + f * (3 * (b - c2) + d - a))); });
+});
+
 // ---- hulls ----
 // L long, B wide, D deep below the water, F deck height; box makes the middle square, bow and run shape the ends
 function hull(S, o) {
@@ -248,7 +255,7 @@ const MAKE = {
   trawler() {
     const S = new Shape(),
       top = [0.05, 0.13, 0.26];
-    const h = hull(S, { L: 22, B: 6.6, D: 2.7, F: 1.9, sheer: 0.55, bow: 0.42, rake: 0.09, top, below: [0.28, 0.07, 0.05], boot: [0.55, 0.55, 0.52], stripe: 0.2, well: 0.7, deck: [0.24, 0.2, 0.15] });
+    hull(S, { L: 22, B: 6.6, D: 2.7, F: 1.9, sheer: 0.55, bow: 0.42, rake: 0.09, top, below: [0.28, 0.07, 0.05], boot: [0.55, 0.55, 0.52], stripe: 0.2, well: 0.7, deck: [0.24, 0.2, 0.15] });
     S.box(4.1, 2.3, 5.2, WHITE, 0, 2.55, 2.3).box(3.7, 2.1, 3.3, WHITE, 0, 4.7, 2.6).box(4.1, 0.14, 3.9, [0.5, 0.5, 0.48], 0, 5.85, 2.7);
     front(S, 3.5, 5.1, 4.28, 0.8, 4);
     windows(S, 0, 1.1, 4.1, 5.1, 1.87, 0.75, 3);
@@ -561,6 +568,218 @@ const MAKE = {
     for (let k = 0; k < 16; k++) { const a = (k / 16) * TAU; S.pipe(Array.from({ length: 9 }, (_, j) => [Math.cos(a) * 0.165 * (1 - j * 0.02), -0.02 - j * 0.14, Math.sin(a) * 0.165 * (1 - j * 0.02), 0.0026]), [0.6, 0.4, 0.36], 3); }
     return S.done({ L: 0.35, B: 0.35, D: 0.6, under: 1, rust: 0, clear: 1 });
   },
+  // black smokers: chimneys of metal ore built up by the hot water, with tube worms around their feet
+  vent() {
+    const S = new Shape(),
+      h = i => { const x = Math.sin(i * 127.1) * 43758.5; return x - Math.floor(x); },
+      ore = (u, v) => { const k = 0.6 + 0.5 * Math.sin(u * 23 + v * 9) * Math.sin(v * 31); return u > 0.8 ? [0.2 * k, 0.15 * k, 0.05 * k] : Math.sin(u * 9 + v * 14) > 0.75 ? [0.3 * k, 0.16 * k, 0.07 * k] : [0.085 * k, 0.078 * k, 0.07 * k]; },
+      tops = [];
+    S.gloss = 0.3;
+    [[0, 0, 5.2, 0.55], [1.3, 0.6, 3.4, 0.42], [-1.1, 1.0, 2.4, 0.36], [0.4, -1.4, 1.7, 0.3], [-1.6, -0.9, 1.1, 0.26]].forEach(([x, z, H, R], i) => {
+      const pts = [];
+      for (let j = 0; j <= 9; j++) { const t = j / 9; pts.push([x + Math.sin(t * 5 + i) * 0.12 * H * 0.2, t * H - 0.3, z + Math.cos(t * 4 + i * 2) * 0.1 * H * 0.2, R * (1 - 0.72 * t) * (0.85 + 0.35 * h(i * 10 + j))]); }
+      S.pipe(pts, ore, 9);
+      tops.push(pts[9].slice(0, 3));
+    });
+    S.ball(2.6, 0.45, 2.4, [0.07, 0.065, 0.06], 0, 0, 0, 10);
+    // giant tube worms: white tubes with a red plume at the top
+    for (let i = 0; i < 70; i++) {
+      const a = h(i) * TAU, r = 1.5 + h(i + 100) * 1.7, x = Math.cos(a) * r, z = Math.sin(a) * r, H = 0.5 + h(i + 200) * 0.9, lean = (h(i + 300) - 0.5) * 0.3;
+      S.gloss = 0.5;
+      S.pipe([[x, 0.1, z, 0.022], [x + lean * 0.5, H * 0.6, z, 0.02], [x + lean, H, z + lean * 0.4, 0.018]], [0.75, 0.73, 0.66], 4);
+      S.ball(0.024, 0.06, 0.024, [0.55, 0.05, 0.04], x + lean, H + 0.05, z + lean * 0.4, 4);
+    }
+    return S.done({ L: 6, B: 6, D: 0, under: 1, rust: 0, tops });
+  },
+  // the giant squid, swimming mantle first with its arms trailing
+  squid() {
+    const S = new Shape(),
+      red = (u, v) => { const k = 0.8 + 0.25 * Math.sin(u * 40) * Math.sin(v * 23); return [0.42 * k, 0.09 * k, 0.075 * k]; };
+    S.gloss = 0.7;
+    S.pipe([[0, 0, 1.55, 0.02], [0, 0, 1.3, 0.13], [0, 0, 0.8, 0.22], [0, 0, 0.2, 0.25], [0, 0, -0.3, 0.24], [0, 0, -0.55, 0.2], [0, 0, -0.75, 0.15], [0, 0, -1.0, 0.16], [0, 0, -1.15, 0.13]], red, 14);
+    // the two fins at the tip of the mantle
+    for (const s of [-1, 1]) S.skin(8, 6, (u, v) => { const w = Math.sin(u * Math.PI) ** 0.7 * 0.3, t = 0.02 * Math.sin(v * TAU); return [s * (0.08 + w * (v < 0.5 ? v * 2 : 2 - v * 2)), t, 1.45 - u * 0.75]; }, red);
+    S.gloss = 1.8;
+    for (const s of [-1, 1]) { S.ball(0.075, 0.075, 0.05, [0.02, 0.02, 0.025], s * 0.135, 0.02, -0.9, 9); S.ball(0.085, 0.085, 0.04, [0.55, 0.5, 0.42], s * 0.125, 0.02, -0.9, 9); }
+    S.gloss = 0.7;
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * TAU + 0.39, cx = Math.cos(a), cy = Math.sin(a), L = 1.9 + 0.5 * Math.sin(k * 2.3);
+      S.pipe(Array.from({ length: 7 }, (_, j) => { const t = j / 6; return [cx * (0.07 + 0.22 * Math.sin(t * 2.2)), cy * (0.07 + 0.22 * Math.sin(t * 2.2)) - t * t * 0.25, -1.15 - t * L, 0.055 * (1 - t * 0.9)]; }), red, 6);
+    }
+    S.part = 4;
+    for (const s of [-1, 1]) {
+      S.pipe(Array.from({ length: 12 }, (_, j) => { const t = j / 11; return [s * (0.05 + 0.25 * t), -0.05 - t * 0.5, -1.15 - t * 6.3, 0.018]; }), red, 5);
+      S.pipe([[s * 0.3, -0.55, -7.45, 0.02], [s * 0.31, -0.57, -7.8, 0.06], [s * 0.32, -0.6, -8.3, 0.05], [s * 0.33, -0.62, -8.6, 0.012]], red, 6, 0.5);
+    }
+    S.part = 0;
+    return S.done({ L: 9, B: 1, D: 0.5, under: 1, rust: 0 });
+  },
+  // the hadal snailfish: a soft pale tadpole of a fish with no scales, the deepest fish there is
+  snailfish() {
+    const S = new Shape(),
+      skin = (u, v, p) => { const k = 0.9 + 0.12 * Math.sin(p[2] * 60); return [0.7 * k, 0.56 * k, 0.56 * k]; };
+    S.gloss = 1.1;
+    S.part = 9;
+    S.pipe(fine([[0, 0, 0.125, 0.012], [0, 0, 0.11, 0.03], [0, 0.002, 0.08, 0.04], [0, 0.002, 0.04, 0.042], [0, 0, 0, 0.034], [0, 0, -0.05, 0.022], [0, 0, -0.1, 0.012], [0, 0, -0.14, 0.004]], 30), skin, 16, 0.85);
+    // one long soft fin along the back and one along the belly, meeting at the tail
+    for (const s of [-1, 1]) S.skin(16, 2, (u, v) => [0, s * (0.02 + 0.02 * Math.sin(u * Math.PI) ** 0.6) * (v + 0.25) * (1 - u * 0.4), 0.03 - u * 0.18], [0.78, 0.66, 0.66]);
+    for (const s of [-1, 1]) {
+      S.skin(6, 4, (u, v) => { const a = (v - 0.5) * 1.6; return [s * (0.036 + u * 0.035), -0.012 + Math.sin(a) * u * 0.03, 0.06 - u * 0.03 - Math.cos(a) * u * 0.012]; }, [0.76, 0.64, 0.64]);
+      S.ball(0.006, 0.006, 0.004, [0.02, 0.02, 0.03], s * 0.03, 0.016, 0.095, 6);
+    }
+    S.part = 0;
+    return S.done({ L: 0.27, B: 0.1, D: 0.05, under: 1, rust: 0, hip: 0.06 });
+  },
+  // a big coral head with smaller corals grown over it: the cleaning station
+  bommie() {
+    const S = new Shape(),
+      h = i => { const x = Math.sin(i * 91.7) * 43758.5; return x - Math.floor(x); },
+      brain = t => (u, v, p) => { const k = 0.72 + 0.28 * Math.sin(p[0] * 13 + Math.sin(p[2] * 8 + p[1] * 5) * 2.2) * Math.sin(p[1] * 10 + p[2] * 6); return [t[0] * k, t[1] * k, t[2] * k]; },
+      lump = (x, y, z, R, H, t) => S.pipe(fine([[x, y - 0.4, z, R * 0.92], [x, y + H * 0.3, z, R], [x, y + H * 0.62, z, R * 0.86], [x, y + H * 0.85, z, R * 0.55], [x, y + H * 0.97, z, R * 0.22], [x, y + H, z, 0.02]], 14), brain(t), 18);
+    S.gloss = 0.25;
+    lump(0, 0, 0, 2.3, 3.1, [0.4, 0.34, 0.2]);
+    lump(1.9, 0, 0.8, 1.2, 1.7, [0.36, 0.3, 0.24]);
+    lump(-1.6, 0, -1.3, 1.4, 2.0, [0.3, 0.34, 0.2]);
+    lump(-0.6, 0, 2.0, 1.0, 1.2, [0.42, 0.3, 0.26]);
+    // table corals on short stalks, and a few branching ones
+    for (let i = 0; i < 7; i++) {
+      const a = h(i) * TAU, r = 1.5 + h(i + 9) * 1.3, x = Math.cos(a) * r, z = Math.sin(a) * r, y = 0.9 + h(i + 20) * 1.3, w = 0.45 + h(i + 30) * 0.45;
+      S.pipe([[x * 0.8, y - 0.5, z * 0.8, 0.09], [x, y, z, 0.07]], [0.3, 0.26, 0.2], 5);
+      S.ball(w, 0.05, w, [0.46, 0.38, 0.27], x, y + 0.03, z, 9);
+    }
+    for (let i = 0; i < 26; i++) {
+      const a = h(i + 50) * TAU, r = h(i + 60) * 2.2, x = Math.cos(a) * r, z = Math.sin(a) * r, y = 3.0 - r * r * 0.42, H = 0.18 + h(i + 70) * 0.25, c = i % 3 ? [0.5, 0.32, 0.36] : [0.34, 0.4, 0.5];
+      S.pipe([[x, y - 0.1, z, 0.03], [x + (h(i + 80) - 0.5) * 0.2, y + H, z + (h(i + 90) - 0.5) * 0.2, 0.014]], c, 4);
+    }
+    return S.done({ L: 6, B: 6, D: 0, under: 1, rust: 0 });
+  },
+  // the walrus: a huge wrinkled seal with tusks and a broad whiskered muzzle
+  walrus() {
+    const S = new Shape(),
+      hide = (u, v, p) => { const k = 0.9 + 0.1 * Math.sin(p[2] * 21 + Math.sin(p[0] * 9) * 2) + 0.05 * Math.sin(p[1] * 37 + p[2] * 5), belly = smooth(0.1, -0.4, p[1]) * 0.12; return [(0.33 + belly) * k, (0.25 + belly) * k, (0.21 + belly) * k]; },
+      DARKER = [0.2, 0.15, 0.125];
+    S.gloss = 0.6;
+    S.part = 9;
+    S.pipe(fine([[0, 0.06, 1.5, 0.1], [0, 0.07, 1.42, 0.2], [0, 0.09, 1.28, 0.25], [0, 0.1, 1.1, 0.27], [0, 0.08, 0.9, 0.36], [0, 0.03, 0.6, 0.52], [0, 0, 0.2, 0.6], [0, 0, -0.25, 0.58], [0, 0.02, -0.7, 0.46], [0, 0.04, -1.05, 0.3], [0, 0.06, -1.3, 0.17], [0, 0.06, -1.45, 0.08]], 60), hide, 30, 0.9);
+    // the whisker pad, and the whiskers on it
+    S.gloss = 0.4;
+    for (const s of [-1, 1]) {
+      S.ball(0.115, 0.1, 0.1, [0.37, 0.29, 0.25], s * 0.085, 0.01, 1.45, 8);
+      for (let i = 0; i < 9; i++) { const a = (i / 9) * 1.5 - 0.2; S.pipe([[s * (0.09 + 0.07 * Math.cos(a)), -0.02 - 0.06 * Math.sin(a), 1.52, 0.006], [s * (0.1 + 0.11 * Math.cos(a)), -0.07 - 0.11 * Math.sin(a), 1.6, 0.003]], [0.75, 0.7, 0.58], 3); }
+      // tusks
+      S.gloss = 1.6;
+      S.pipe(fine([[s * 0.075, -0.05, 1.42, 0.034], [s * 0.085, -0.22, 1.43, 0.031], [s * 0.09, -0.4, 1.4, 0.024], [s * 0.085, -0.54, 1.35, 0.008]], 8), [0.86, 0.82, 0.68], 7);
+      S.gloss = 2;
+      S.ball(0.02, 0.02, 0.016, [0.02, 0.015, 0.01], s * 0.19, 0.17, 1.25, 6);
+      S.gloss = 0.6;
+      // short square fore flippers and the hind flippers
+      S.pipe(fine([[s * 0.42, -0.25, 0.62, 0.13], [s * 0.6, -0.4, 0.5, 0.12], [s * 0.74, -0.5, 0.36, 0.08], [s * 0.8, -0.54, 0.22, 0.03]], 10), DARKER, 10, 0.3);
+      S.pipe(fine([[s * 0.06, 0.05, -1.38, 0.08], [s * 0.13, 0.05, -1.62, 0.14], [s * 0.2, 0.05, -1.86, 0.16], [s * 0.24, 0.05, -2.02, 0.04]], 10), DARKER, 10, 0.26);
+    }
+    S.part = 0;
+    return S.done({ L: 3.1, B: 1.2, D: 0.5, under: 1, rust: 0, hip: 0.1 });
+  },
+  // the polar bear, swimming: head up, paddling with the big front paws, hind legs trailing
+  bear() {
+    const S = new Shape(),
+      fur = (u, v, p) => { const k = 0.92 + 0.06 * Math.sin(p[2] * 40 + p[0] * 23) + 0.04 * Math.sin(p[1] * 50); return [0.66 * k, 0.64 * k, 0.53 * k]; },
+      BLACK = [0.02, 0.02, 0.02];
+    S.gloss = 0.25;
+    S.pipe(fine([[0, 0.5, 1.5, 0.05], [0, 0.5, 1.42, 0.085], [0, 0.52, 1.3, 0.11], [0, 0.54, 1.16, 0.17], [0, 0.5, 1.0, 0.2], [0, 0.36, 0.78, 0.24], [0, 0.16, 0.5, 0.36], [0, 0.04, 0.15, 0.44], [0, 0, -0.3, 0.47], [0, 0, -0.7, 0.45], [0, -0.03, -0.98, 0.3], [0, -0.06, -1.08, 0.1]], 48), fur, 26, 0.95);
+    S.gloss = 1.4;
+    S.ball(0.04, 0.032, 0.03, BLACK, 0, 0.5, 1.53, 6);
+    for (const s of [-1, 1]) {
+      S.ball(0.016, 0.016, 0.012, BLACK, s * 0.1, 0.6, 1.24, 5);
+      S.gloss = 0.25;
+      S.ball(0.045, 0.05, 0.025, [0.7, 0.68, 0.58], s * 0.14, 0.68, 1.06, 6);
+      // front legs do the paddling, one after the other
+      S.part = s < 0 ? 10 : 11;
+      S.pipe(fine([[s * 0.3, 0.0, 0.45, 0.19], [s * 0.36, -0.3, 0.5, 0.15], [s * 0.38, -0.62, 0.52, 0.11], [s * 0.38, -0.84, 0.58, 0.14], [s * 0.38, -0.92, 0.68, 0.05]], 10), fur, 10);
+      S.part = 0;
+      // hind legs trail behind and steer
+      S.pipe(fine([[s * 0.26, -0.05, -0.75, 0.2], [s * 0.36, -0.2, -1.05, 0.15], [s * 0.45, -0.3, -1.36, 0.1], [s * 0.5, -0.34, -1.58, 0.12], [s * 0.52, -0.35, -1.72, 0.04]], 10), fur, 10);
+    }
+    return S.done({ L: 2.5, B: 0.95, D: 0.6, under: 1, rust: 0, hip: 0.1 });
+  },
+  // the California sea lion: slim, long in the neck, ear flaps, and long front flippers it flies with
+  sealion() {
+    const S = new Shape(),
+      coat = (u, v, p) => { const k = 0.9 + 0.1 * Math.sin(p[2] * 30 + p[0] * 17), pale = smooth(0, -0.2, p[1]) * 0.05; return [(0.14 + pale) * k, (0.1 + pale) * k, (0.075 + pale) * k]; },
+      FLIP = [0.06, 0.05, 0.045];
+    S.gloss = 1.2;
+    S.pipe(fine([[0, 0.08, 1.05, 0.02], [0, 0.085, 0.99, 0.05], [0, 0.1, 0.9, 0.08], [0, 0.11, 0.8, 0.095], [0, 0.09, 0.66, 0.105], [0, 0.05, 0.48, 0.14], [0, 0.01, 0.25, 0.2], [0, 0, 0.0, 0.215], [0, 0, -0.3, 0.19], [0, 0.01, -0.58, 0.14], [0, 0.02, -0.8, 0.085], [0, 0.02, -0.95, 0.04]], 56), coat, 28, 0.95);
+    S.ball(0.016, 0.012, 0.012, [0.03, 0.025, 0.02], 0, 0.085, 1.065, 5);
+    for (const s of [-1, 1]) {
+      S.gloss = 2;
+      S.ball(0.015, 0.015, 0.012, [0.01, 0.01, 0.01], s * 0.07, 0.14, 0.9, 6);
+      S.gloss = 1.2;
+      S.pipe([[s * 0.085, 0.13, 0.8, 0.01], [s * 0.1, 0.125, 0.765, 0.004]], FLIP, 4);
+      S.part = 5;
+      S.pipe(fine([[s * 0.17, -0.06, 0.3, 0.07], [s * 0.3, -0.1, 0.25, 0.095], [s * 0.44, -0.14, 0.15, 0.1], [s * 0.56, -0.17, 0.02, 0.075], [s * 0.63, -0.19, -0.1, 0.02]], 12), FLIP, 10, 0.2);
+      S.part = 0;
+      S.pipe(fine([[s * 0.03, 0.02, -0.92, 0.04], [s * 0.07, 0.02, -1.06, 0.065], [s * 0.1, 0.02, -1.2, 0.07], [s * 0.12, 0.02, -1.3, 0.02]], 10), FLIP, 10, 0.25);
+    }
+    return S.done({ L: 2.1, B: 0.5, D: 0.25, under: 1, rust: 0, hip: 0.2 });
+  },
+  // the ringed seal: pale rings on a dark back, small head, hind flippers that sweep from side to side
+  seal() {
+    const S = new Shape(),
+      coat = (u, v, p) => {
+        // a dark back with soft pale blotches, fading into a silver belly
+        const soft = Math.max(0, Math.sin(p[2] * 23 + Math.sin(p[0] * 31) * 1.3) * Math.sin(p[0] * 27 + p[2] * 9 + 1)) ** 1.5,
+          belly = smooth(-0.01, -0.12, p[1] + 0.015 * Math.sin(p[2] * 17)),
+          k = 1 + 1.3 * soft;
+        return [lerp(0.085 * k, 0.33, belly), lerp(0.09 * k, 0.33, belly), lerp(0.095 * k, 0.31, belly)];
+      };
+    S.gloss = 0.9;
+    S.part = 9;
+    S.pipe(fine([[0, 0.035, 0.66, 0.025], [0, 0.04, 0.61, 0.06], [0, 0.045, 0.53, 0.095], [0, 0.04, 0.44, 0.105], [0, 0.03, 0.34, 0.125], [0, 0.01, 0.2, 0.175], [0, 0, 0.02, 0.205], [0, 0, -0.15, 0.2], [0, 0.01, -0.32, 0.165], [0, 0.02, -0.46, 0.115], [0, 0.03, -0.56, 0.07], [0, 0.03, -0.63, 0.035]], 56), coat, 30, 0.92);
+    for (const s of [-1, 1]) {
+      S.pipe(fine([[s * 0.15, -0.09, 0.24, 0.05], [s * 0.24, -0.15, 0.17, 0.048], [s * 0.3, -0.19, 0.07, 0.03], [s * 0.32, -0.2, 0.0, 0.01]], 10), [0.08, 0.08, 0.085], 10, 0.3);
+      S.pipe(fine([[s * 0.03, 0.03, -0.6, 0.035], [s * 0.06, 0.03, -0.72, 0.06], [s * 0.085, 0.03, -0.84, 0.07], [s * 0.1, 0.03, -0.93, 0.02]], 10), [0.08, 0.08, 0.085], 10, 0.28);
+      S.gloss = 2;
+      S.ball(0.016, 0.016, 0.014, [0.01, 0.01, 0.01], s * 0.062, 0.085, 0.555, 6);
+      S.gloss = 0.9;
+    }
+    S.ball(0.014, 0.01, 0.01, [0.03, 0.03, 0.03], 0, 0.04, 0.675, 5);
+    S.part = 0;
+    return S.done({ L: 1.3, B: 0.5, D: 0.2, under: 1, rust: 0, hip: 0.05 });
+  },
+  // a deep red jellyfish of the dark, with a ring of lights it sets off when something touches it
+  atolla() {
+    const S = new Shape(),
+      red = [0.34, 0.03, 0.035];
+    S.part = 7;
+    S.gloss = 0.7;
+    S.skin(12, 24, (u, v) => { const a = u * 1.5, b = v * TAU, groove = u > 0.62 && u < 0.7 ? 0.9 : 1, r = 0.085 * Math.sin(a) * groove * (1 + (u > 0.7 ? 0.07 * Math.cos(b * 11) : 0)); return [Math.cos(b) * r, 0.06 * Math.cos(a), Math.sin(b) * r]; }, red);
+    for (let k = 0; k < 20; k++) { const a = (k / 20) * TAU; S.pipe(Array.from({ length: 6 }, (_, j) => [Math.cos(a) * 0.085 * (1 - j * 0.03), -0.0 - j * 0.035, Math.sin(a) * 0.085 * (1 - j * 0.03), 0.0022]), red, 3); }
+    S.pipe(Array.from({ length: 9 }, (_, j) => [0.05 + 0.01 * Math.sin(j), -j * 0.09, 0.02 * Math.sin(j * 0.8), 0.003]), red, 3);
+    S.glow = 1.6;
+    for (let k = 0; k < 22; k++) { const a = (k / 22) * TAU; S.ball(0.006, 0.006, 0.006, [0.1, 0.45, 1], Math.cos(a) * 0.072, 0.018, Math.sin(a) * 0.072, 5); }
+    S.glow = 0;
+    return S.done({ L: 0.17, B: 0.17, D: 0.8, under: 1, rust: 0 });
+  },
+  // what is left of a whale on the deep sea floor: skull, jaws, a line of backbone and the ribs, some of them fallen
+  whalefall() {
+    const S = new Shape(),
+      bone = (u, v) => { const k = 0.78 + 0.22 * Math.sin(u * 31) * Math.sin(v * 17); return [0.72 * k, 0.68 * k, 0.56 * k]; },
+      h = i => { const x = Math.sin(i * 127.1) * 43758.5; return x - Math.floor(x); };
+    S.gloss = 0.25;
+    S.pipe([[0, 0.34, 1.9, 0.3], [0, 0.4, 2.3, 0.62], [0, 0.36, 3.0, 0.58], [0, 0.26, 3.9, 0.38], [0, 0.17, 4.9, 0.2], [0, 0.1, 5.7, 0.07]], bone, 10, 0.55);
+    for (const s of [-1, 1]) S.pipe([[s * 0.62, 0.1, 2.2, 0.12], [s * 1.0, 0.09, 3.3, 0.11], [s * 0.86, 0.08, 4.6, 0.085], [s * 0.3, 0.06, 5.6, 0.05]], bone, 7);
+    for (let i = 0; i < 46; i++) {
+      const t = i / 45, r = lerp(0.2, 0.045, t ** 1.2), z = 1.85 - t * 7.6, x = (h(i) - 0.5) * 0.16 + 0.35 * Math.sin(t * 4.2) * t;
+      S.ball(r, r * 0.9, 0.07 + r * 0.25, bone, x, r * 0.9, z, 6);
+      if (i % 2 === 0 && t < 0.7) S.pipe([[x, r * 1.5, z, r * 0.3], [x, r * 3.1, z - 0.06, r * 0.12]], bone, 4);
+    }
+    for (let i = 0; i < 12; i++) for (const s of [-1, 1]) {
+      const z = 1.6 - i * 0.27, k = 1 - Math.abs(i - 4) * 0.045, f = h(i * 2 + s + 60);
+      if (f < 0.3) S.pipe([[s * 0.35, 0.05, z, 0.05], [s * (1.0 + f), 0.05, z - 0.5 * f - 0.2, 0.045], [s * (1.7 + f), 0.04, z - 0.1 + f, 0.03]], bone, 5);
+      else S.pipe([[s * 0.14, 0.3, z, 0.05], [s * 0.85 * k, 0.78 * k, z - 0.1, 0.048], [s * 1.15 * k, 0.34 * k, z - 0.26, 0.042], [s * 0.98 * k, 0.03, z - 0.4, 0.028]], bone, 5);
+    }
+    for (const s of [-1, 1]) S.pipe([[s * 0.7, 0.07, 1.5, 0.1], [s * 1.3, 0.06, 1.1, 0.12], [s * 1.9, 0.05, 0.5, 0.07]], bone, 6, 0.5);
+    return S.done({ L: 12, B: 2.6, D: 0, under: 1, rust: 0 });
+  },
   gull() {
     const S = new Shape();
     S.gloss = 0.1;
@@ -583,9 +802,11 @@ void main(){ vec3 p = position, n = normal; vO = p; vC = color; vM = aM.xy; int 
   else if (g == 6) { float w = abs(p.x)*uHip, a = uAnim*1.4; p.y += (w*w*.5 + w*.25)*sin(a - w*.9 + p.z*.3)/uHip; }
   else if (g == 7) { float a = uAnim*2.1, w = max(-p.y, 0.), k = 1. - .16*max(sin(a + p.y*5.), 0.)*step(p.y, .12); p.xz *= k; p.x += sin(uAnim*.7 + w*4.)*w*.16; p.z += cos(uAnim*.6 + w*3.3)*w*.16; }
   else if (g == 8) p.y += sin(uAnim*1.1)*.012;
+  else if (g == 9) { float w = max(uHip - p.z, 0.), a = uAnim*3.2 - w*2.2; p.x += sin(a)*w*w*.5; }
+  else if (g == 10 || g == 11) { float w = max(-p.y - uHip, 0.), a = uAnim*2.6 + (g == 10 ? 0. : 3.14159)*sign(p.x); p.z += sin(a)*w*.55; p.y += max(cos(a), 0.)*w*.2; }
   vec4 q = modelMatrix*vec4(p, 1.); vP = q.xyz; vN = mat3(modelMatrix)*n; gl_Position = projectionMatrix*viewMatrix*q; }`;
 const FRAG = /* glsl */ `
-varying vec3 vP, vN, vC, vO; varying vec2 vM; uniform float uRust, uWeed, uPix, uClear, uShip;
+varying vec3 vP, vN, vC, vO; varying vec2 vM; uniform float uRust, uWeed, uPix, uClear, uShip, uGlow;
 void main(){ vec3 n = normalize(vN), v = vP - uCam; float L = length(v); vec3 d = v/L; if (dot(n, d) > 0.) n = -n; vec3 a = vC; float px = L/uPix, gloss = vM.x;
   vec2 q = abs(vN.y) > .7 ? vO.xz : vO.zy; vec4 t = texture2D(uGrain, q*.11), u = texture2D(uGrain, q*.83);
   a *= .84 + .32*mix(t.r, u.r, .5); if (px < .012) a *= 1. + (texture2D(uGrain, q*5.1).g - .5)*.22*smoothstep(.012, .002, px);
@@ -597,7 +818,7 @@ void main(){ vec3 n = normalize(vN), v = vP - uCam; float L = length(v); vec3 d 
   c += (dry ? air(vec3(r.x, abs(r.y), r.z))*.8 : uB*day(vP.y)*1.6)*fr*gloss*.5; if (gloss > 1.5 && dry) c += air(vec3(r.x, abs(r.y), r.z))*.25;
   if (uLamp.w > 0.) { vec3 ld = normalize(uLamp.xyz - vP); c += uLamp.w*pow(max(dot(n, normalize(ld - d)), 0.), 30.)*gloss*.2; }
   if (uClear > 0.) c += a*day(vP.y)*uDirect*max(dot(-n, s), 0.)*.7;
-  float al = uClear > 0. ? clamp(.28 + fr*1.6, 0., .9) : 1.; c += vC*vM.y; gl_FragColor = vec4(film(haze(c, vP)) + dither(gl_FragCoord.xy), al); }`;
+  float al = uClear > 0. ? clamp(.28 + fr*1.6, 0., .9) : 1.; c += vC*vM.y*uGlow; gl_FragColor = vec4(film(haze(c, vP)) + dither(gl_FragCoord.xy), al); }`;
 // a clear dome: only its shine is drawn
 const DOME = /* glsl */ `varying vec3 vP, vN; void main(){ vec3 n = normalize(vN), d = normalize(vP - uCam), r = reflect(d, n); float fr = pow(1. - abs(dot(n, d)), 3.); vec3 s = vP.y < 0. ? uSunW : uSun, h = normalize(s - d); vec3 c = uB*day(vP.y)*5.*fr + day(vP.y)*uDirect*pow(max(dot(n, h), 0.), 120.)*2.; float a = .10 + .55*fr; if (uLamp.w > 0.) c += uLamp.w*pow(max(dot(n, normalize(normalize(uLamp.xyz - vP) - d)), 0.), 90.)*1.4; gl_FragColor = vec4(film(haze(c + vec3(.01, .02, .022), vP)), a); }`;
 
@@ -612,7 +833,7 @@ export function craft(kind, k) {
       depthWrite: !s.clear,
       vertex: VERT,
       fragment: FRAG,
-      uniforms: { uAnim: { value: 0 }, uSpin: { value: 0 }, uHip: { value: s.hip ?? (kind === 'gull' ? 2.6 : 0.9) }, uTwin: { value: s.twin || 0 }, uProp: { value: new THREE.Vector2(...(s.prop || [0, 0])) }, uRust: { value: s.rust || 0 }, uWeed: { value: s.weed || 0 }, uShip: { value: s.under ? 0 : { cargo: 8.5, research: 3, trawler: 1.6 }[kind] || (kind === 'brig' ? 0.01 : 0) }, uClear: { value: s.clear || 0 }, uPix: U.uPix },
+      uniforms: { uGlow: { value: 1 }, uAnim: { value: 0 }, uSpin: { value: 0 }, uHip: { value: s.hip ?? (kind === 'gull' ? 2.6 : 0.9) }, uTwin: { value: s.twin || 0 }, uProp: { value: new THREE.Vector2(...(s.prop || [0, 0])) }, uRust: { value: s.rust || 0 }, uWeed: { value: s.weed || 0 }, uShip: { value: s.under ? 0 : { cargo: 8.5, research: 3, trawler: 1.6 }[kind] || (kind === 'brig' ? 0.01 : 0) }, uClear: { value: s.clear || 0 }, uPix: U.uPix },
     }),
     mesh = new THREE.Mesh(s.geo, m);
   if (s.bubble) {

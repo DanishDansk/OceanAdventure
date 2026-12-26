@@ -19,10 +19,10 @@ const ALSO = { ice: ['orca'], kelp: ['humpback', 'bottlenose', 'whitetip'], cora
 export class Life {
   constructor(scene, small) {
     this.scene = scene;
-    this.most = small ? 6 : 10;
+    this.most = small ? 7 : 12;
     this.all = [];
     this.wait = 0;
-    this.shoals = [0, 1].map(i => new Shoal(scene, small ? 90 : 170, i));
+    this.shoals = (small ? [150, 80, 40] : [190, 110, 70, 30]).map((n, i) => new Shoal(scene, n, i));
   }
   use() {
     for (const a of this.all) a.an.free();
@@ -98,6 +98,55 @@ export class Life {
       if (sp.breath) b.air = 1;
       return;
     }
+    if (n.plan) {
+      // an animal with a part to play in something bigger is told where to go
+      const push = n.plan(n, D, dt);
+      if (push == null) n.plan = null;
+      else {
+        if (sp.breath) b.air = Math.max(b.air, 0.6);
+        D2.copy(b.pos).sub(me.pos);
+        const gap = D2.length(),
+          room = (sp.len + me.L) * 0.5;
+        if (gap < room) D.addScaledVector(D2.normalize(), (1 - gap / room) * 1.5);
+        n.dir.lerp(D.normalize(), 1 - Math.exp(-dt * 2)).normalize();
+        b.step({ dir: n.dir, push, sprint: push > 2 }, dt);
+        return;
+      }
+    }
+    if (n.hunt && !n.hunt.gone) n.hunt = null;
+    if (n.hunt) {
+      // hunters circle the ball of fish and take turns to rush through it
+      const c = n.hunt.c;
+      D2.copy(c).sub(b.pos);
+      const far = D2.length();
+      if (n.rush > 0) {
+        n.rush -= dt;
+        if (!n.through && far < 2 + sp.len * 0.35) {
+          n.through = true;
+          n.rush = 1.4 + sp.len * 0.3;
+          n.hunt.hits++;
+        }
+        if (n.through) D.copy(n.dir).setY(n.dir.y * 0.9 - 0.02);
+        else D.copy(D2).normalize();
+      } else {
+        const r = 5.5 + sp.len * 1.7,
+          a = Math.atan2(-D2.x, -D2.z) + (n.side || 1) * 0.55;
+        D.set(c.x + Math.sin(a) * r, clamp(c.y + n.off.y * 0.4 - 1.5, gy + sp.len, -sp.len * 0.25 - 0.5), c.z + Math.cos(a) * r).sub(b.pos).normalize();
+        if (n.t < 0) {
+          n.t = 7 + Math.random() * 9;
+          n.rush = 9;
+          n.through = false;
+        }
+      }
+      if (sp.breath) b.air = Math.max(b.air, 0.6);
+      D2.copy(b.pos).sub(me.pos);
+      const gap = D2.length(),
+        room = (sp.len + me.L) * 0.5;
+      if (gap < room) D.addScaledVector(D2.normalize(), (1 - gap / room) * 1.5);
+      n.dir.lerp(D.normalize(), 1 - Math.exp(-dt * (n.rush > 0 ? 3 : 1.8))).normalize();
+      b.step({ dir: n.dir, push: n.rush > 0 && !n.through ? 2.2 : 1.15 }, dt);
+      return;
+    }
     if (n.t < 0) {
       n.t = 5 + Math.random() * 9;
       n.yaw += (Math.random() - 0.5) * 0.9;
@@ -113,6 +162,14 @@ export class Life {
         if (!sp.rest) n.want = me.pos.y + (Math.random() - 0.4) * 5;
       } else n.hurry = 0.95;
       n.lazy = sp.rest && Math.random() < 0.55;
+      // scavengers stay with what they are feeding on
+      if (n.home) {
+        const away = Math.hypot(n.home.x - b.pos.x, n.home.z - b.pos.z);
+        if (away > 7 + sp.len) n.yaw = Math.atan2(n.home.x - b.pos.x, n.home.z - b.pos.z) + (Math.random() - 0.5) * 0.5;
+        n.want = n.home.y + 1.2 + Math.random() * 2.5;
+        n.hurry = 0.8;
+        n.t = 4 + Math.random() * 4;
+      }
     }
     if (sp.breath && b.air < 0.45) n.up = true;
     if (n.up && b.air > 0.97) {
@@ -154,7 +211,7 @@ export class Life {
     for (let i = this.all.length - 1; i >= 0; i--) {
       const n = this.all[i],
         d = n.b.pos.distanceTo(me.pos);
-      if (!n.star && d > 125 + n.sp.len * 2) {
+      if (!n.star && d > (n.home || n.keep ? 190 : 125) + n.sp.len * 2) {
         n.an.free();
         this.all.splice(i, 1);
         continue;
@@ -178,13 +235,23 @@ export class Life {
 }
 
 // ---- shoals ----
-const FISH = {
-  coral: { n: 'fusilier', len: 0.26, back: [0.05, 0.2, 0.42], side: [0.22, 0.45, 0.62], belly: [0.7, 0.72, 0.7], tail: [0.6, 0.48, 0.06], v: 0.9 },
-  coral2: { len: 0.13, back: [0.5, 0.2, 0.07], side: [0.62, 0.26, 0.1], belly: [0.7, 0.42, 0.24], tail: [0.5, 0.18, 0.2], v: 0.5 },
-  kelp: { len: 0.24, back: [0.05, 0.1, 0.12], side: [0.5, 0.55, 0.56], belly: [0.75, 0.76, 0.75], tail: [0.18, 0.2, 0.2], v: 1.1 },
-  ice: { len: 0.2, back: [0.17, 0.14, 0.09], side: [0.4, 0.37, 0.3], belly: [0.62, 0.6, 0.55], tail: [0.2, 0.17, 0.12], v: 0.5 },
-  deep: { len: 0.09, back: [0.04, 0.04, 0.05], side: [0.2, 0.22, 0.25], belly: [0.12, 0.12, 0.14], tail: [0.08, 0.08, 0.09], v: 0.35, glow: 1 },
+// The fish that school. n is how many swim together at most, low keeps them near the bottom, open keeps them off the shallows.
+export const FISH = {
+  fusilier: { name: 'Fusiliers', fact: 'They feed on plankton out in open water by day and hide in the reef at night.', len: 0.26, back: [0.05, 0.2, 0.42], side: [0.22, 0.45, 0.62], belly: [0.7, 0.72, 0.7], tail: [0.6, 0.48, 0.06], v: 0.9 },
+  anthias: { name: 'Sea goldies', fact: 'Every sea goldie is born female. When the male of a group dies, the biggest female turns into a male.', len: 0.13, back: [0.5, 0.2, 0.07], side: [0.62, 0.26, 0.1], belly: [0.7, 0.42, 0.24], tail: [0.5, 0.18, 0.2], v: 0.5, low: 1 },
+  trevally: { name: 'Bigeye trevally', fact: 'By day they circle slowly in schools of hundreds. At night the school breaks up and each fish hunts alone.', len: 0.6, back: [0.16, 0.2, 0.2], side: [0.55, 0.58, 0.56], belly: [0.74, 0.74, 0.7], tail: [0.1, 0.1, 0.09], v: 0.8, n: 70, open: 12 },
+  yellowfin: { name: 'Yellowfin tuna', fact: 'A tuna keeps its swimming muscles warmer than the water around it. That is how it can swim fast for so long.', len: 1.4, back: [0.03, 0.05, 0.12], side: [0.45, 0.47, 0.42], belly: [0.72, 0.72, 0.68], tail: [0.75, 0.6, 0.06], v: 2, n: 30, open: 40 },
+  scad: { name: 'Bigeye scad', fact: 'A small silver fish of warm seas that gathers in dense schools near reefs. Dolphins, tuna and sharks all hunt it.', len: 0.22, back: [0.07, 0.14, 0.16], side: [0.5, 0.54, 0.52], belly: [0.76, 0.76, 0.72], tail: [0.4, 0.36, 0.14], v: 1.1 },
+  wrasse: { name: 'Bluestreak cleaner wrasse', fact: 'It advertises with a little dance, then picks parasites off fish many times its size, even from inside their mouths and gills. One wrasse was counted serving over 2,000 fish in a day.', len: 0.1, back: [0.02, 0.03, 0.06], side: [0.1, 0.42, 0.75], belly: [0.7, 0.75, 0.66], tail: [0.04, 0.16, 0.42], v: 0.5 },
+  sardine: { name: 'Pacific sardines', fact: 'When hunters close in, sardines pack into a tight ball. The safest place is the middle, so every fish pushes inwards.', len: 0.24, back: [0.05, 0.1, 0.12], side: [0.5, 0.55, 0.56], belly: [0.75, 0.76, 0.75], tail: [0.18, 0.2, 0.2], v: 1.1 },
+  blacksmith: { name: 'Blacksmiths', fact: 'They pick plankton out of the current at the edge of the kelp and sleep in cracks in the rock.', len: 0.2, back: [0.09, 0.12, 0.2], side: [0.2, 0.26, 0.36], belly: [0.3, 0.34, 0.4], tail: [0.07, 0.09, 0.14], v: 0.6, low: 1 },
+  mackerel: { name: 'Jack mackerel', fact: 'Young jack mackerel school around the kelp. Old ones move far out to sea and can live for thirty years.', len: 0.45, back: [0.06, 0.16, 0.15], side: [0.48, 0.54, 0.5], belly: [0.76, 0.76, 0.72], tail: [0.3, 0.3, 0.2], v: 1.2, n: 70, open: 10 },
+  bluefin: { name: 'Pacific bluefin tuna', fact: 'They hatch near Japan, and many cross the whole Pacific to feed off California before they swim back to breed.', len: 1.6, back: [0.02, 0.04, 0.1], side: [0.36, 0.4, 0.43], belly: [0.7, 0.71, 0.7], tail: [0.1, 0.11, 0.14], v: 2.2, n: 30, open: 45 },
+  polarcod: { name: 'Polar cod', fact: 'Antifreeze in its blood keeps it from freezing under the ice. Seals, belugas and narwhals all live on it.', len: 0.2, back: [0.17, 0.14, 0.09], side: [0.4, 0.37, 0.3], belly: [0.62, 0.6, 0.55], tail: [0.2, 0.17, 0.12], v: 0.5 },
+  capelin: { name: 'Capelin', fact: 'A small fish that feeds almost everything bigger in the north: whales, seals, cod and seabirds.', len: 0.16, back: [0.14, 0.2, 0.13], side: [0.52, 0.56, 0.52], belly: [0.74, 0.74, 0.72], tail: [0.2, 0.22, 0.18], v: 0.7 },
+  lantern: { name: 'Lanternfish', fact: 'Every night they rise hundreds of metres to feed and sink back before dawn. By weight it is the biggest journey of animals on Earth.', len: 0.09, back: [0.04, 0.04, 0.05], side: [0.2, 0.22, 0.25], belly: [0.12, 0.12, 0.14], tail: [0.08, 0.08, 0.09], v: 0.35, glow: 1 },
 };
+export const SCHOOLS = { coral: ['fusilier', 'anthias', 'trevally', 'yellowfin'], kelp: ['sardine', 'blacksmith', 'mackerel', 'bluefin'], ice: ['polarcod', 'capelin'] };
 function fishShape() {
   const p = [], n = [], c = [], i = [], R = 9, S = 8;
   const prof = [[0, 0.004, 0.004], [0.06, 0.055, 0.035], [0.16, 0.098, 0.055], [0.32, 0.125, 0.064], [0.5, 0.115, 0.055], [0.66, 0.08, 0.036], [0.78, 0.045, 0.019], [0.85, 0.034, 0.011], [0.88, 0.03, 0.006]];
@@ -202,7 +269,7 @@ function fishShape() {
   g.setIndex(i);
   return g;
 }
-class Shoal {
+export class Shoal {
   constructor(scene, count, i) {
     this.i = i;
     this.N = count;
@@ -212,7 +279,9 @@ class Shoal {
     this.c = v3();
     this.go = v3(1, 0, 0);
     this.gone = 0;
-    const g = fishShape();
+    this.n = count;
+    this.hits = 0;
+    const g = (this.g = fishShape());
     this.ap = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4);
     this.av = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3);
     g.setAttribute('aP', this.ap);
@@ -222,22 +291,34 @@ class Shoal {
     this.mesh = new THREE.Mesh(g, material({
       side: THREE.DoubleSide, uniforms: this.u,
       vertex: `attribute vec3 aC, aV; attribute vec4 aP; uniform float uLen; varying vec3 vP, vN, vC; void main(){ vec3 f = normalize(aV), r = normalize(cross(vec3(0., 1., 0.), f)), u = cross(f, r); vec3 p = position*uLen*(.85 + .3*fract(aP.w*7.)); float s = aC.y; p.x += uLen*(.012 + .10*s*s)*sin(aP.w - s*5.5); vP = aP.xyz + r*p.x + u*p.y + f*p.z; vec3 n = normalize(normal); vN = r*n.x + u*n.y + f*n.z; vC = aC; gl_Position = projectionMatrix*viewMatrix*vec4(vP, 1.); }`,
-      fragment: `varying vec3 vP, vN, vC; uniform vec3 uBack, uSide, uBelly, uTail; uniform float uShine; void main(){ vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; vec3 a = mix(uSide, uBack, smoothstep(.25, .6, vC.x)); a = mix(a, uBelly, smoothstep(-.2, -.75, vC.x)); if (vC.z > .5) a = mix(uBack, uTail, smoothstep(.6, .9, vC.y)); a = mix(a, vec3(.01), smoothstep(.028, .018, length(vec2(vC.y - .085, (vC.x - .25)*.07)))*(1. - vC.z)); vec3 c = a*light(n, vP, .5); vec3 d = normalize(vP - uCam), h = normalize(uSunW - d); c += day(vP.y)*uDirect*pow(max(dot(n, h), 0.), 14.)*.35*(1. - vC.z); c += vec3(.15, .55, .9)*uShine*smoothstep(.6, 1., fract(vC.y*9.))*step(vC.x, -.35)*(1. - vC.z)*.9; gl_FragColor = vec4(film(haze(c, vP)) + dither(gl_FragCoord.xy), 1.); }`,
+      fragment: `varying vec3 vP, vN, vC; uniform vec3 uBack, uSide, uBelly, uTail; uniform float uShine; void main(){ vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; vec3 a = mix(uSide, uBack, smoothstep(.25, .6, vC.x)); a = mix(a, uBelly, smoothstep(-.2, -.75, vC.x)); if (vC.z > .5) a = mix(uBack, uTail, smoothstep(.6, .9, vC.y)); a = mix(a, vec3(.01), smoothstep(.028, .018, length(vec2(vC.y - .085, (vC.x - .25)*.07)))*(1. - vC.z)); vec3 c = a*light(n, vP, .5); c = mix(vec3(dot(c, vec3(.3, .55, .15))), c, .62); vec3 d = normalize(vP - uCam), h = normalize(uSunW - d); c += day(vP.y)*uDirect*pow(max(dot(n, h), 0.), 14.)*.35*(1. - vC.z); c += vec3(.15, .55, .9)*uShine*smoothstep(.6, 1., fract(vC.y*9.))*step(vC.x, -.35)*(1. - vC.z)*.9; gl_FragColor = vec4(film(haze(c, vP)) + dither(gl_FragCoord.xy), 1.); }`,
     }));
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
     scene.add(this.mesh);
   }
   born(me) {
-    const sea = seaName(), dep = -me.pos.y, a = this.r() * TAU, R = 26 + this.r() * 12, x = me.pos.x + Math.sin(a) * R, z = me.pos.z + Math.cos(a) * R, g = ground(x, z), dark = dep > 230;
+    const sea = seaName(), dep = -me.pos.y, a = this.r() * TAU, R = 26 + this.r() * 12, x = me.pos.x + Math.sin(a) * R, z = me.pos.z + Math.cos(a) * R, g = ground(x, z), dark = dep > 230 || (U.uNight.value > 0.7 && dep > 45); // lanternfish come up at night
     if (g > -4 || theSea().old && dep > 200 || dep > 900) return;
-    const k = (this.k = dark ? FISH.deep : sea === 'coral' && this.i ? FISH.coral2 : FISH[sea] || FISH.kelp);
-    this.c.set(x, clamp(me.pos.y + (this.r() - 0.3) * 10, g + (this.i && !dark ? 1.5 : 3), -2), z);
+    const list = SCHOOLS[sea] || ['sardine'];
+    let id = dark ? 'lantern' : list[this.i % list.length];
+    if (FISH[id].open && (-g < FISH[id].open || dep > 120)) id = list[0];
+    this.fill(id, x, clamp(me.pos.y + (this.r() - 0.3) * 10, g + (FISH[id].low ? 1.5 : 3), -2), z, a + Math.PI);
+  }
+  // put the whole school in the water around one spot
+  fill(id, x, y, z, a, count) {
+    const k = (this.k = FISH[id]);
+    this.id = id;
+    this.hits = 0;
+    this.n = this.g.instanceCount = Math.min(this.N, count || k.n || this.N);
+    this.c.set(x, y, z);
+    this.anchor = this.anchor || v3();
+    this.anchor.set(x, y, z);
     this.u.uLen.value = k.len;
     for (const [q, w] of [['uBack', k.back], ['uSide', k.side], ['uBelly', k.belly], ['uTail', k.tail]]) this.u[q].value.set(...w);
     this.u.uShine.value = k.glow ? 1 : 0;
-    const w = this.N ** 0.4 * k.len * 1.5;
-    for (let i = 0; i < this.N; i++) {
+    const w = this.n ** 0.4 * k.len * (this.ball ? 0.7 : 1.5);
+    for (let i = 0; i < this.n; i++) {
       this.p[i * 3] = x + (this.r() - 0.5) * w * 2;
       this.p[i * 3 + 1] = Math.min(this.c.y + (this.r() - 0.5) * w, -0.5);
       this.p[i * 3 + 2] = z + (this.r() - 0.5) * w * 2;
@@ -251,14 +332,18 @@ class Shoal {
   update(me, others, cam, dt) {
     if (!this.gone) {
       this.mesh.visible = false;
+      if (this.ball) return;
       this.wait = (this.wait ?? this.i * 3) - dt;
       if (this.wait < 0) { this.wait = 4; this.born(me); }
       return;
     }
-    if (this.c.distanceTo(me.pos) > 62) { this.gone = 0; this.wait = 2 + this.r() * 5; return; }
+    if (this.c.distanceTo(me.pos) > (this.ball ? 170 : 62 + k0(this))) { this.gone = 0; this.wait = 2 + this.r() * 5; return; }
     dt = Math.min(dt, 0.05);
-    const { p, v, k, N } = this, L = k.len, r1 = L * 1.1, r2 = L * 3.2, r3 = L * 9, foes = [me, ...others.filter(o => !o.sp.rest).map(o => o.b)].filter(b => b.pos.distanceTo(this.c) < 26 + b.L);
+    const { p, v, k, n: N, ball } = this, L = k.len, r1 = L * 1.1, r2 = L * 3.2, r3 = L * 9, foes = [me, ...others.filter(o => !o.sp.rest).map(o => o.b)].filter(b => b.pos.distanceTo(this.c) < 26 + b.L);
     let cx = 0, cy = 0, cz = 0;
+    // a ball of fish is held to one slowly drifting spot, however hard it is pressed
+    if (ball) this.anchor.addScaledVector(this.go, dt * 0.12);
+    const hx = ball ? this.anchor.x : this.c.x, hz = ball ? this.anchor.z : this.c.z;
     const odd = (this.odd = !this.odd) ? 1 : 0;
     this.go.applyAxisAngle(D.set(0, 1, 0), (this.r() - 0.5) * 0.12);
     for (let i = 0; i < N; i++) {
@@ -278,11 +363,12 @@ class Shoal {
         let ux, uy, uz;
         if (nr) { ux = rx; uy = ry; uz = rz; } else { const m = 1 / (Math.hypot(ax, ay, az) + 1e-4), t = 1 / (Math.hypot(tx, ty, tz) + 1e-4); ux = ax * m + tx * t * 0.8; uy = (ay * m + ty * t * 0.8) * 0.7; uz = az * m + tz * t * 0.8; }
         const m = 1 / (Math.hypot(ux, uy, uz) + 1e-4);
-        ux = ux * m + this.go.x * 0.3 + (this.c.x - x) * 0.03; uy = uy * m + (this.c.y - y) * 0.12; uz = uz * m + this.go.z * 0.3 + (this.c.z - z) * 0.03;
+        const pull = ball ? 0.45 : 0.03, on = ball ? 0.08 : 0.3;
+        ux = ux * m + this.go.x * on + (hx - x) * pull; uy = uy * m + (this.c.y - y) * (ball ? 0.45 : 0.12); uz = uz * m + this.go.z * on + (hz - z) * pull;
         let fast = 1;
         for (const f of foes) {
           // flee from whatever is big, sideways out of its path, so the shoal splits and closes up behind it
-          const dx = x - f.pos.x, dy = y - f.pos.y, dz = z - f.pos.z, q = Math.hypot(dx, dy, dz), R = f.L * 0.75 + 2.2 + f.speed * 0.5;
+          const dx = x - f.pos.x, dy = y - f.pos.y, dz = z - f.pos.z, q = Math.hypot(dx, dy, dz), R = ball ? Math.min(f.L * 0.4 + 1.5, 4.5) : f.L * 0.75 + 2.2 + f.speed * 0.5;
           if (q < R && f.L > L * 2.5) { const w = (1 - q / R) * 5; ux += (dx / q) * w; uy += (dy / q) * w * 0.7; uz += (dz / q) * w; fast = Math.max(fast, 1 + w * 0.75); }
         }
         const s = 1 / (Math.hypot(ux, uy, uz) + 1e-4), K = 1 - Math.exp(-dt * 2 * (fast > 1.2 ? 7 : 2.6)), V = k.v * fast;
@@ -295,9 +381,10 @@ class Shoal {
     this.c.set(cx / N, 0, cz / N);
     const g = ground(this.c.x, this.c.z);
     if (g > -5) this.go.set(-(this.c.x - me.pos.x), 0, -(this.c.z - me.pos.z)).normalize();
-    this.c.y = clamp(cy / N, g + (this.i ? 1.6 : 3.2), -2);
+    this.c.y = this.hold != null ? this.hold : ball ? clamp(cy / N, Math.max(g + 3, -9), -3.5) : clamp(cy / N, g + (k.low ? 1.6 : 3.2), -2);
     this.av.array.set(v);
     this.ap.needsUpdate = this.av.needsUpdate = true;
   }
 }
+const k0 = s => s.k.len * 12;
 export { ease, lerp, smooth, turn, waveAt };

@@ -3,10 +3,10 @@ import * as THREE from '../vendor/three.module.min.js';
 import { TAU, rng } from './util.js';
 import { U, material, waveAt } from './water.js';
 
-const SPRAY = 0, MIST = 1, BUBBLE = 2;
+const SPRAY = 0, MIST = 1, BUBBLE = 2, SMOKE = 3;
 export class Fx {
   constructor(scene, small) {
-    const N = (this.N = small ? 420 : 800);
+    const N = (this.N = small ? 600 : 1200);
     this.p = new Float32Array(N * 3);
     this.d = new Float32Array(N * 3); // size, fade, kind
     this.v = new Float32Array(N * 3);
@@ -19,7 +19,7 @@ export class Fx {
     this.pts = new THREE.Points(g, material({
       transparent: true, depthWrite: false, uniforms: { uPix: U.uPix },
       vertex: `attribute vec3 aD; uniform float uPix; varying vec3 vD, vP; void main(){ vD = aD; vP = position; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); gl_PointSize = clamp(uPix*aD.x/max(gl_Position.w, .1), 1., 260.); if (aD.y <= 0.) gl_Position = vec4(9.); }`,
-      fragment: `varying vec3 vD, vP; void main(){ vec2 q = gl_PointCoord*2. - 1.; float r = length(q); if (r > 1.) discard; vec3 c; float a; if (vD.z > 1.5) { float rim = smoothstep(.55, .95, r); a = (.18 + .8*rim + smoothstep(.35, 0., length(q - vec2(-.35, -.4))))*smoothstep(1., .92, r)*vD.y; c = day(vP.y)*mix(vec3(.5, .7, .8), vec3(1.), rim); } else { a = (vD.z > .5 ? pow(1. - r, 1.4)*.55*(.6 + .8*texture2D(uGrain, gl_PointCoord*.35 + vP.xz*.1).r) : smoothstep(1., .3, r)*.8)*vD.y; c = vec3(.86, .9, .95)*uExp; } gl_FragColor = vec4(film(haze(c, vP)), clamp(a, 0., 1.)); }`,
+      fragment: `varying vec3 vD, vP; void main(){ vec2 q = gl_PointCoord*2. - 1.; float r = length(q); if (r > 1.) discard; vec3 c; float a; if (vD.z > 2.5) { a = smoothstep(1., .15, r)*(.45 + .5*texture2D(uGrain, gl_PointCoord*.4 + vP.xy*.13).r)*vD.y; c = vec3(.012, .011, .01); } else if (vD.z > 1.5) { float rim = smoothstep(.55, .95, r); a = (.18 + .8*rim + smoothstep(.35, 0., length(q - vec2(-.35, -.4))))*smoothstep(1., .92, r)*vD.y; c = day(vP.y)*mix(vec3(.5, .7, .8), vec3(1.), rim); } else { a = (vD.z > .5 ? pow(1. - r, 1.4)*.55*(.6 + .8*texture2D(uGrain, gl_PointCoord*.35 + vP.xz*.1).r) : smoothstep(1., .3, r)*.8)*vD.y; c = vec3(.86, .9, .95)*uExp; } gl_FragColor = vec4(film(haze(c, vP)), clamp(a, 0., 1.)); }`,
     }));
     this.pts.frustumCulled = false;
     this.pts.renderOrder = 9;
@@ -60,6 +60,16 @@ export class Fx {
     const R = Math.random;
     for (let i = 0; i < n; i++) this.put(BUBBLE, pos.x + (R() - 0.5) * size, Math.min(pos.y, -0.1) - R() * size * 0.8, pos.z + (R() - 0.5) * size, (R() - 0.5) * 0.3, 0.2, (R() - 0.5) * 0.3, 0.012 + R() * R() * 0.045, 1.5 + R() * 3);
   }
+  // black water from a hot vent, or the ink of a squid: dark puffs that swell as they drift
+  smoke(pos, n, size, rise) {
+    const R = Math.random;
+    for (let i = 0; i < n; i++) this.put(SMOKE, pos.x + (R() - 0.5) * size, pos.y + (R() - 0.5) * size, pos.z + (R() - 0.5) * size, (R() - 0.5) * 0.25, rise * (0.7 + R() * 0.6), (R() - 0.5) * 0.25, size * (0.7 + R() * 0.6), 4 + R() * 3);
+  }
+  // the wall of big, slow bubbles a humpback blows to pen fish in
+  curtain(pos, n) {
+    const R = Math.random;
+    for (let i = 0; i < n; i++) this.put(BUBBLE, pos.x + (R() - 0.5) * 1.6, pos.y + (R() - 0.5), pos.z + (R() - 0.5) * 1.6, 0, 0.3, 0, 0.06 + R() * 0.1, 5 + R() * 3);
+  }
   // white water thrown aside by a bow
   wash(at, yaw, force, size) {
     const R = Math.random, sx = Math.sin(yaw), sz = Math.cos(yaw);
@@ -81,6 +91,13 @@ export class Fx {
       on = true;
       age[i] += dt;
       const a = i * 3, k = d[a + 2], t = age[i] / life[i];
+      if (k === SMOKE) {
+        v[a] += (Math.random() - 0.5) * dt * 0.5; v[a + 2] += (Math.random() - 0.5) * dt * 0.5;
+        d[a] += dt * 0.16 * (0.4 + d[a]);
+        p[a] += v[a] * dt; p[a + 1] += v[a + 1] * dt; p[a + 2] += v[a + 2] * dt;
+        d[a + 1] = (1 - t) * Math.min(1, t * 8) * 0.8;
+        continue;
+      }
       if (k === BUBBLE) {
         v[a + 1] += (0.25 + d[a] * 5 - v[a + 1]) * Math.min(1, dt * 5);
         v[a] += (Math.random() - 0.5) * dt * 3; v[a + 2] += (Math.random() - 0.5) * dt * 3;
@@ -97,7 +114,8 @@ export class Fx {
     this.pts.visible = on;
     if (on) this.g.attributes.position.needsUpdate = this.g.attributes.aD.needsUpdate = true;
     const dep = -me.pos.y;
-    this.u.uDark.value = Math.max(0, Math.min(1, (dep - 190) / 260));
+    // the living sparks show wherever it is dark: far down, and near the surface at night
+    this.u.uDark.value = Math.max(0, Math.min(1, (dep - 190) / 260), dep > 0.5 ? U.uNight.value * 0.9 : 0);
     this.u.uMe.value.set(me.pos.x, me.pos.y, me.pos.z, me.L * (0.4 + Math.min(me.speed, 3) * 0.2));
     this.sparks.visible = this.u.uDark.value > 0;
   }

@@ -1,6 +1,6 @@
 // The look of the water: one set of colours and one bit of shader code that every
 // material shares, so light, haze and ripples always agree with each other.
-import * as THREE from '../vendor/three.module.min.js';
+import * as THREE from '../../vendor/three.module.min.js';
 import { W, TAU, clamp, lerp, smooth, rng } from './util.js';
 import { N, height, grass, mud, reef, ground } from './world.js';
 

@@ -69,3 +69,5 @@ export function curve(points) {
     return Y[i] * (1 + 2 * t) * u * u + m[i] * h * t * u * u + Y[i + 1] * t * t * (3 - 2 * t) + m[i + 1] * h * t * t * (t - 1);
   };
 }
+// metres a second, shown as km/h
+export const kmh = v => (v * 3.6 < 10 ? (v * 3.6).toFixed(1) : Math.round(v * 3.6)) + ' km/h';

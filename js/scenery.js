@@ -84,20 +84,21 @@ class Shape {
 }
 const grey = v => [v, v, v];
 const lump = (d, f, s) => fbm(d.x * f + 9, d.y * f + d.z * f * 1.3 + 7, 3, s);
-function corals() {
+// lo makes the simpler copies that stand in for corals and rocks too far away to see the difference
+function corals(lo) {
   const r = rng(21),
     out = {};
-  out.boulder = new Shape().blob(4, d => v3(d.x, Math.max(d.y, -0.35) * 0.72, d.z).multiplyScalar(0.72 + 0.5 * lump(d, 2.2, 1) + 0.1 * lump(d, 7, 2)), q => grey(0.45 + 0.6 * smooth(-0.3, 0.6, q.y))).done();
-  out.brain = new Shape().blob(4, d => v3(d.x, Math.max(d.y, -0.3) * 0.8, d.z).multiplyScalar(0.93 + 0.12 * lump(d, 1.6, 3)), q => grey(0.4 + 0.65 * smooth(-0.3, 0.5, q.y))).done();
+  out.boulder = new Shape().blob(lo ? 2 : 4, d => v3(d.x, Math.max(d.y, -0.35) * 0.72, d.z).multiplyScalar(0.72 + 0.5 * lump(d, 2.2, 1) + 0.1 * lump(d, 7, 2)), q => grey(0.45 + 0.6 * smooth(-0.3, 0.6, q.y))).done();
+  out.brain = new Shape().blob(lo ? 2 : 4, d => v3(d.x, Math.max(d.y, -0.3) * 0.8, d.z).multiplyScalar(0.93 + 0.12 * lump(d, 1.6, 3)), q => grey(0.4 + 0.65 * smooth(-0.3, 0.5, q.y))).done();
   const table = new Shape();
-  table.tube([v3(0, -0.2, 0), v3(0.04, 0.2, 0), v3(0, 0.42, 0)], t => 0.2 - 0.05 * t + 0.16 * t * t, 7, t => grey(0.28 + 0.2 * t));
-  table.lathe([[0.16, 0.36], [0.6, 0.45], [0.95, 0.53], [1, 0.58], [0.9, 0.6], [0.55, 0.555], [0.2, 0.52], [0.01, 0.51]], 26, (f, t) => 1 + 0.16 * Math.sin(f * 3 + 1) + 0.09 * Math.sin(f * 7) + 0.05 * Math.sin(f * 17), t => grey(t < 0.4 ? 0.3 : 0.75 + 0.35 * smooth(0.75, 0.45, t)));
+  table.tube([v3(0, -0.2, 0), v3(0.04, 0.2, 0), v3(0, 0.42, 0)], t => 0.2 - 0.05 * t + 0.16 * t * t, lo ? 4 : 7, t => grey(0.28 + 0.2 * t));
+  table.lathe([[0.16, 0.36], [0.6, 0.45], [0.95, 0.53], [1, 0.58], [0.9, 0.6], [0.55, 0.555], [0.2, 0.52], [0.01, 0.51]], lo ? 12 : 26, (f, t) => 1 + 0.16 * Math.sin(f * 3 + 1) + 0.09 * Math.sin(f * 7) + 0.05 * Math.sin(f * 17), t => grey(t < 0.4 ? 0.3 : 0.75 + 0.35 * smooth(0.75, 0.45, t)));
   out.table = table.done();
   const stag = new Shape();
   const branch = (p, d, len, rad, depth) => {
     const q = p.clone().addScaledVector(d, len * 0.5).add(v3((r() - 0.5) * 0.05, 0.02, (r() - 0.5) * 0.05)),
       e = p.clone().addScaledVector(d, len).add(v3(0, len * 0.12, 0));
-    stag.tube([p, q, e], t => rad * (1 - 0.45 * t), 5, t => grey(0.4 + (depth === 0 ? 0.25 : 0.4) * t + (depth === 2 ? 0.35 * t : 0)));
+    stag.tube([p, q, e], t => rad * (1 - 0.45 * t), lo ? 3 : 5, t => grey(0.4 + (depth === 0 ? 0.25 : 0.4) * t + (depth === 2 ? 0.35 * t : 0)));
     if (depth < 2) for (let k = 0; k < (depth ? 1 : 3); k++) branch(p.clone().lerp(e, 0.45 + 0.5 * r()), v3(d.x + (r() - 0.5) * 1.5, Math.abs(d.y) * 0.6 + 0.35 + r() * 0.4, d.z + (r() - 0.5) * 1.5).normalize(), len * (0.55 + r() * 0.25), rad * 0.72, depth + 1);
   };
   for (let k = 0; k < 7; k++) {
@@ -112,7 +113,7 @@ function corals() {
       h = (0.5 + r() * 0.4) * (1 - q * 0.7),
       x = Math.cos(a) * q,
       z = Math.sin(a) * q;
-    fing.tube([v3(x * 0.8, -0.1, z * 0.8), v3(x, h * 0.55, z), v3(x * 1.2, h * 0.92, z * 1.2), v3(x * 1.25, h, z * 1.25)], t => (t < 0.9 ? 0.082 + 0.02 * Math.sin(t * 5) : 0.045), 6, t => grey(0.32 + 0.72 * t));
+    fing.tube([v3(x * 0.8, -0.1, z * 0.8), v3(x, h * 0.55, z), v3(x * 1.2, h * 0.92, z * 1.2), v3(x * 1.25, h, z * 1.25)], t => (t < 0.9 ? 0.082 + 0.02 * Math.sin(t * 5) : 0.045), lo ? 4 : 6, t => grey(0.32 + 0.72 * t));
   }
   out.finger = fing.done();
   const fan = new Shape(),
@@ -127,16 +128,16 @@ function corals() {
     };
   net(v3(0, -0.05, 0), 0.05, 0.3, 0.026, 0);
   out.fan = fan.done();
-  out.barrel = new Shape().lathe([[0.3, -0.1], [0.42, 0.1], [0.52, 0.45], [0.5, 0.85], [0.42, 1.05], [0.36, 1.06], [0.36, 0.9], [0.32, 0.4], [0.02, 0.2]], 22, (f, t) => 1 + 0.07 * Math.sin(f * 11) * (t < 0.6 ? 1 : 0.3), t => grey(t < 0.55 ? 0.5 + 0.5 * t : lerp(0.75, 0.08, smooth(0.55, 0.9, t)))).done();
+  out.barrel = new Shape().lathe([[0.3, -0.1], [0.42, 0.1], [0.52, 0.45], [0.5, 0.85], [0.42, 1.05], [0.36, 1.06], [0.36, 0.9], [0.32, 0.4], [0.02, 0.2]], lo ? 10 : 22, (f, t) => 1 + 0.07 * Math.sin(f * 11) * (t < 0.6 ? 1 : 0.3), t => grey(t < 0.55 ? 0.5 + 0.5 * t : lerp(0.75, 0.08, smooth(0.55, 0.9, t)))).done();
   const leaf = new Shape();
   for (let k = 0; k < 9; k++) {
     const a = k * 2.4,
       R = 0.35 + r() * 0.35,
       y = 0.08 + k * 0.045;
-    leaf.lathe([[0.05, y - 0.06], [R * 0.6, y + 0.02], [R, y + 0.13], [R * 0.96, y + 0.145], [R * 0.55, y + 0.05], [0.03, y]], 14, f => (Math.cos(f - a) > -0.35 ? 1 + 0.12 * Math.sin(f * 5 + k) : 0.25), t => grey(t > 0.4 ? 0.95 - 0.35 * smooth(0.6, 1, t) : 0.35));
+    leaf.lathe([[0.05, y - 0.06], [R * 0.6, y + 0.02], [R, y + 0.13], [R * 0.96, y + 0.145], [R * 0.55, y + 0.05], [0.03, y]], lo ? 8 : 14, f => (Math.cos(f - a) > -0.35 ? 1 + 0.12 * Math.sin(f * 5 + k) : 0.25), t => grey(t > 0.4 ? 0.95 - 0.35 * smooth(0.6, 1, t) : 0.35));
   }
   out.leaf = leaf.done();
-  for (let k = 0; k < 3; k++) out['rock' + k] = new Shape().blob(3, d => { const s = 0.62 + 0.75 * lump(d, 1.3 + k * 0.4, 30 + k) + 0.18 * lump(d, 5, 40 + k); return v3(d.x * (1 + k * 0.15), Math.max(d.y, -0.45) * (0.75 - k * 0.12), d.z).multiplyScalar(s); }, q => grey(0.5 + 0.5 * smooth(-0.3, 0.5, q.y))).done();
+  for (let k = 0; k < 3; k++) out['rock' + k] = new Shape().blob(lo ? 2 : 3, d => { const s = 0.62 + 0.75 * lump(d, 1.3 + k * 0.4, 30 + k) + 0.18 * lump(d, 5, 40 + k); return v3(d.x * (1 + k * 0.15), Math.max(d.y, -0.45) * (0.75 - k * 0.12), d.z).multiplyScalar(s); }, q => grey(0.5 + 0.5 * smooth(-0.3, 0.5, q.y))).done();
   return out;
 }
 // one giant kelp: x and z are metres from the stem, y is how far up it (0 to 1), aUp is metres above that point
@@ -188,10 +189,10 @@ export class Scenery {
     this.scene = scene;
     this.far = this.far0 = small ? 46 : 66;
     this.cap = small ? 300 : 700;
-    this.kinds = {};
     this.tint = { value: v3(1, 1, 1) };
-    const g = corals();
-    for (const k in g) {
+    this.kinds = {}; // seen from close by
+    this.afar = {}; // the same things, simpler, further off
+    for (const [g, into] of [[corals(false), this.kinds], [corals(true), this.afar]]) for (const k in g) {
       const m = new THREE.InstancedMesh(g[k], material({
         side: k === 'fan' || k === 'leaf' || k === 'barrel' ? THREE.DoubleSide : THREE.FrontSide,
         uniforms: { uTint: this.tint, uSway: { value: k === 'fan' ? 1 : 0 }, uFar: { value: this.far } },
@@ -206,8 +207,9 @@ export class Scenery {
       m.frustumCulled = false;
       m.count = 0;
       scene.add(m);
-      this.kinds[k] = m;
+      into[k] = m;
     }
+    this.meshes = [...Object.values(this.kinds), ...Object.values(this.afar)];
     this.kelp = new THREE.InstancedMesh(kelpShape(), material({
       side: THREE.DoubleSide,
       vertex: `attribute float aUp, aC; varying vec3 vP, vN; varying float vA, vT; void main(){ vec3 o = instanceMatrix[3].xyz; float h = instanceMatrix[1].y, t = position.y, y = t*h, ca = instanceMatrix[0].x, sa = instanceMatrix[0].z; vec2 q = mat2(ca, sa, -sa, ca)*position.xz;
@@ -232,7 +234,7 @@ export class Scenery {
   lite(v) {
     this.far = [this.far0, this.far0 * 0.8, this.far0 * 0.62][v];
     this.at.x = 1e9;
-    for (const k in this.kinds) this.kinds[k].material.uniforms.uFar.value = this.far;
+    for (const m of this.meshes) m.material.uniforms.uFar.value = this.far;
   }
   // what stands on one tile
   plant(m) {
@@ -276,7 +278,7 @@ export class Scenery {
     all.sort((a, b) => a[0] - b[0]);
     const n = {}, M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color();
     let tot = 0, kn = 0;
-    for (const [, t] of all) {
+    for (const [d, t] of all) {
       if (t[0] === 'kelp') {
         if (kn < this.kelp.instanceMatrix.count) {
           M.set(Math.cos(t[5]), 0, 0, t[1], 0, t[4], 0, t[2], Math.sin(t[5]), 0, 1, t[3], 0, 0, 0, 1);
@@ -285,17 +287,19 @@ export class Scenery {
         continue;
       }
       if (tot++ > this.cap) continue;
-      const k = this.kinds[t[0]], i = n[t[0]] || 0;
+      // the fine copy only where the eye can tell: close by, a little further for the big ones
+      const off = d > 11 + t[4] * 7 && t[0] !== 'fan', id = (off ? '~' : '') + t[0];
+      const k = (off ? this.afar : this.kinds)[t[0]], i = n[id] || 0;
       if (i >= k.instanceMatrix.count) continue;
-      n[t[0]] = i + 1;
+      n[id] = i + 1;
       const s = t[4];
       M.compose(v3(t[1], t[2], t[3]), q.setFromEuler(e.set((t[7] - 1) * 0.5, t[5], (t[7] - 1) * 0.6)), v3(s, s, s));
       k.setMatrixAt(i, M);
       k.setColorAt(i, c.setRGB(t[6][0] * t[7], t[6][1] * t[7], t[6][2] * t[7]));
     }
-    for (const k in this.kinds) {
-      const m = this.kinds[k];
-      m.count = n[k] || 0;
+    for (const [set, mark] of [[this.kinds, ''], [this.afar, '~']]) for (const k in set) {
+      const m = set[k];
+      m.count = n[mark + k] || 0;
       m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true;
       m.visible = m.count > 0;
     }

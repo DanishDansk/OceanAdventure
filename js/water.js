@@ -3,7 +3,7 @@
 // scatters into your view on the way. Waves run at the speed their length allows. The nets of light on
 // the seabed are sunlight bent through those waves by Snell's law.
 import * as THREE from '../vendor/three.module.min.js';
-import { TAU, clamp, rng } from './util.js';
+import { TAU, clamp, lerp, rng, smooth } from './util.js';
 
 THREE.ColorManagement.enabled = false; // the shaders do their own light and film response
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -54,6 +54,8 @@ export const U = {
   uCaus: { value: null },
   uGrain: { value: null },
   uIce: { value: 0 },
+  uDisc: { value: 1 }, // how bright the sun or the moon is in the sky
+  uNight: { value: 0 }, // 0 by day, 1 in the middle of the night
   uPix: { value: 800 },
 };
 
@@ -99,7 +101,7 @@ export function waveAt(x, z, out) {
 
 const f = x => x.toFixed(5);
 export const COMMON = /* glsl */ `
-uniform float uClearer, uDeep, uTime, uNear, uSwell, uExp, uDirect, uIce;
+uniform float uClearer, uDeep, uTime, uNear, uSwell, uExp, uDirect, uIce, uDisc;
 uniform vec3 uBal, uCam, uFwd, uWave, uSun, uSunW, uSunCol, uSky, uLow, uKd, uC, uB, uBounce;
 uniform vec4 uLamp, uPing; uniform float uPingR;
 uniform sampler2D uCaus, uGrain;
@@ -108,7 +110,9 @@ vec3 waves(vec2 p){ vec3 s = vec3(0.); float f, c;
   ${WAVES.map(([a, b, w, h, ph]) => `f = p.x*(${f(a)}) + p.y*(${f(b)}) - uTime*${f(w)} + ${f(ph)}; c = cos(f)*${f(h)}; s += vec3(sin(f)*${f(h)}, c*(${f(a)}), c*(${f(b)}));`).join('\n  ')}
   return s*uSwell; }
 // film response: how a camera turns light into a picture
-vec3 film(vec3 c){ c *= uBal*2.15; c.g += c.b*uDeep*.2; c.r += c.b*uDeep*.05; c = max(mix(vec3(dot(c, vec3(.3, .55, .15))), c, 1.1), 0.); c = (c*(2.51*c + .03))/(c*(2.43*c + .59) + .14); return pow(clamp(c, 0., 1.), vec3(1./2.2)); }
+// Bright things lose their colour the way they do on a camera sensor, so a white patch under water reads as
+// pale blue-white and not as glowing turquoise.
+vec3 film(vec3 c){ c *= uBal*2.15; c.g += c.b*uDeep*.2; c.r += c.b*uDeep*.05; float lum = dot(c, vec3(.3, .55, .15)); c = max(mix(vec3(lum), c, 1.06 - .62*smoothstep(.55, 2.4, lum)), 0.); c = (c*(2.51*c + .03))/(c*(2.43*c + .59) + .14); return pow(clamp(c, 0., 1.), vec3(1./2.2)); }
 float dither(vec2 p){ return (fract(52.9829189*fract(dot(p, vec2(.06711056, .00583715)))) - .5)/255.; }
 // daylight left at height y (0 is the surface)
 vec3 day(float y){ return uSunCol*exp(uKd*min(y, 0.)); }
@@ -117,7 +121,7 @@ vec3 through(vec3 c, float ya, vec3 d, float Lw){ Lw *= uClearer;
   vec3 k = max(uC - uKd*d.y, vec3(.003)); vec3 s = uB*day(ya)*uC*(1. - exp(-k*Lw))/k;
   s *= 1. + 1.5*pow(max(dot(d, uSunW), 0.), 6.)*exp(min(ya, 0.)*.035)*uDirect;
   return c*exp(-uC*Lw) + s; }
-vec3 air(vec3 d){ float y = max(d.y, 0.); vec3 c = mix(uLow, uSky, 1. - exp(-y*3.6)); float s = max(dot(d, uSun), 0.); return (c + vec3(1., .9, .72)*(pow(s, 8.)*.16 + pow(s, 90.)*.35)*uDirect)*uExp; }
+vec3 air(vec3 d){ float y = max(d.y, 0.); vec3 c = mix(uLow, uSky, 1. - exp(-y*3.6)); float s = max(dot(d, uSun), 0.); return (c + vec3(1., .9, .72)*(pow(s, 8.)*.16 + pow(s, 90.)*.35)*uDirect*uDisc)*uExp; }
 // how far above the water this pixel's view starts; below zero is a view from under water
 float eyeY(vec3 d){ vec3 s = d*uNear/max(dot(d, uFwd), .25); return uCam.y + s.y - uWave.x - dot(uWave.yz, s.xz); }
 vec3 haze(vec3 c, vec3 p){
@@ -378,6 +382,7 @@ function snow(count) {
   return m;
 }
 
+const GREY = new THREE.Vector3();
 export class Water {
   constructor(renderer, scene, small) {
     U.uGrain.value = grainTexture();
@@ -400,17 +405,53 @@ export class Water {
       k = 1 / 1.333,
       h = Math.hypot(s.x, s.z) * k;
     U.uSunW.value.set(s.x * k, Math.sqrt(1 - h * h), s.z * k);
-    U.uSky.value.set(...w.sky);
-    U.uLow.value.set(...w.low);
     U.uKd.value.set(...w.Kd);
     U.uC.value.set(...w.C);
     U.uB.value.set(...w.B);
     U.uSwell.value = w.waves;
+    this.sky(this.hour ?? 0.5);
+  }
+  // The time of day, from 0 at midnight through 0.5 at noon. The sun climbs and sinks, its light warms near the
+  // horizon, and at night the moon stands in for it at a tiny part of the strength.
+  sky(hour) {
+    this.hour = hour;
+    const w = this.look,
+      up = Math.sin((hour - 0.25) * TAU), // 1 at noon, -1 at midnight
+      day = smooth(-0.14, 0.3, up),
+      MOON = 2e-4; // far brighter than a real full moon, or the night would only be black
+    this.light = MOON + (1 - MOON) * day * day;
+    this.night = 1 - smooth(-0.2, 0.08, up);
+    U.uNight.value = this.night;
+    U.uDisc.value = this.light * lerp(1, 8, this.night);
+    // the sun at noon is where this sea has it; it swings round and down from there, and the moon rides opposite
+    const n = v3(...w.sun).normalize(),
+      high = Math.asin(n.y) * Math.max(Math.abs(up), 0.16),
+      az = Math.atan2(n.x, n.z) + (hour - 0.5) * 2.4 + (up < -0.14 ? Math.PI : 0);
+    U.uSun.value.set(Math.sin(az) * Math.cos(high), Math.sin(high), Math.cos(az) * Math.cos(high));
+    const s = U.uSun.value,
+      k = 1 / 1.333,
+      h = Math.hypot(s.x, s.z) * k;
+    U.uSunW.value.set(s.x * k, Math.sqrt(1 - h * h), s.z * k);
+    const warm = smooth(0.45, 0.02, Math.abs(up)) * (1 - this.night),
+      L = this.light;
+    this.tint = [lerp(lerp(w.sunCol[0], 1, warm), 0.72, this.night), lerp(lerp(w.sunCol[1], 0.66, warm), 0.84, this.night), lerp(lerp(w.sunCol[2], 0.38, warm), 1, this.night)];
+    U.uSky.value.set(lerp(w.sky[0], 0.36, warm * 0.5), lerp(w.sky[1], 0.4, warm * 0.5), lerp(w.sky[2], 0.62, warm * 0.5)).multiplyScalar(L);
+    U.uLow.value.set(lerp(w.low[0], 0.98, warm), lerp(w.low[1], 0.66, warm), lerp(w.low[2], 0.44, warm)).multiplyScalar(L);
+    // a storm: cloud hides the sun and greys the sky, and lightning lights all of it for a moment
+    const st = this.storm || 0,
+      fl = this.flash || 0;
+    if (st || fl) {
+      const dim = (1 - 0.68 * st) * (1 + 5 * fl * st);
+      this.light *= 1 - 0.68 * st;
+      U.uDisc.value *= 1 - st;
+      U.uSky.value.lerp(GREY.set(0.3, 0.33, 0.37).multiplyScalar(L), st).multiplyScalar(dim);
+      U.uLow.value.lerp(GREY.set(0.42, 0.45, 0.48).multiplyScalar(L), st).multiplyScalar(dim);
+    }
   }
   // share of surface light left at a depth, as the eye weighs it
   left(depth) {
     const [r, g, b] = this.look.Kd;
-    return 0.15 * Math.exp(-r * depth) + 0.55 * Math.exp(-g * depth) + 0.3 * Math.exp(-b * depth);
+    return (0.15 * Math.exp(-r * depth) + 0.55 * Math.exp(-g * depth) + 0.3 * Math.exp(-b * depth)) * (this.light ?? 1);
   }
   // sea temperature at a depth: a mixed layer, then a steep drop, then cold all the way down
   temp(depth) {
@@ -430,25 +471,27 @@ export class Water {
     // the eye opens as the light goes, but it cannot keep up for ever
     const open = Math.min(Math.pow(Math.max(this.left(d) * (1 - shade * 0.8), 1e-30), -0.8), 1e12) * gain * (this.name === 'ice' ? 1 : 1 - 0.55 * clamp(1 - floor / 9) * clamp(1 - d / 40));
     U.uExp.value = open;
-    const s = this.look.sunCol,
+    const s = this.tint,
       k = this.look.Kd,
+      // the lamp comes on when daylight has gone: far down, or anywhere at night
+      lamp = Math.max(clamp((d - 210) / 420), p.y < w ? this.night * 0.85 : 0),
       // the camera's white balance: it wins back a little of the red and green that the water has taken
-      wb = [0, 1, 2].map(i => Math.exp(Math.min(k[i] * Math.min(d + 6, 17), 3.7) * 0.86));
+      // (set for the water the light really crossed: in the shallows that is little, and too much turns sand and skin orange)
+      wb = [0, 1, 2].map(i => Math.exp(Math.min(k[i] * Math.min(d * 1.25 + 2.2, 17), 3.7) * 0.86));
     U.uBal.value.set(wb[0], wb[1], wb[2]).multiplyScalar(1 / (0.045 * wb[0] + 0.6 * wb[1] + 0.2 * wb[2]));
-    U.uBal.value.lerp(LAMPLIT, clamp((d - 210) / 420));
-    U.uDeep.value = clamp((d - 12) / 50) * (1 - clamp((d - 210) / 420) * 0.8);
+    U.uBal.value.lerp(LAMPLIT, Math.max(clamp((d - 210) / 420), lamp * 0.45));
+    U.uDeep.value = clamp((d - 12) / 50) * (1 - lamp * 0.8);
     if (p.y > w) U.uBal.value.set(0.62, 0.62, 0.62);
-    U.uSunCol.value.set(s[0], s[1], s[2]).multiplyScalar(open * (1 - shade * 0.86));
+    U.uSunCol.value.set(s[0], s[1], s[2]).multiplyScalar(open * this.light * (1 - shade * 0.86));
     U.uDirect.value = 1 - shade;
     const back = this.look.B,
       far = clamp(1 - floor / 26) * (this.name === 'ice' ? 0.12 : 0.34);
     U.uBounce.value.set(0.9 * far + back[0] * 0.4, 0.82 * far + back[1] * 0.4, 0.62 * far + back[2] * 0.4);
-    const lamp = clamp((d - 210) / 420);
     U.uLamp.value.set(lampAt.x, lampAt.y, lampAt.z, lamp * 0.62 * U.uLampUp.value);
     this.lamp = lamp;
     this.inv.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse);
     this.beams.material.uniforms.uInv.value.copy(this.inv);
-    this.beams.visible = !this.lite && p.y < w + 0.5 && d < 75 && shade < 0.6;
+    this.beams.visible = !this.lite && p.y < w + 0.5 && d < 75 && shade < 0.6 && this.night < 0.5;
     this.surface.visible = d < 260;
     if (d < 75) this.ripples.draw();
   }

@@ -36,17 +36,19 @@
   </section>
   <footer>
     <ul id="strip" aria-label="Choose an animal"></ul>
-    <div id="tools"><button id="about" class="quiet">How real is it?</button><button class="quiet mute">Sound on</button></div>
+    <div id="tools"><button id="about" class="quiet">How real is it?</button><button class="quiet mute">Sound on</button><button id="logb" class="quiet">Logbook</button><button id="newsb" class="quiet">What’s new</button><button id="settings" class="quiet">Settings</button></div>
   </footer>
 </main>
 
 <div id="hud">
   <div id="top"><button id="home">Main menu</button><span id="who"></span></div>
+  <p id="fps" hidden></p>
   <div id="keys">
     <button id="fast" aria-pressed="false">Fast-forward</button>
     <button id="view">Change view</button>
     <button id="ping" hidden>Click</button>
     <button id="back" hidden>Back to today</button>
+    <button id="rideb" hidden>Ride the submersible down</button>
   </div>
   <div id="tag">
     <p id="depth"><b>0</b> m</p>
@@ -74,6 +76,30 @@
   <h3>Sources</h3>
   <p>Cruising speeds: Watanabe and others 2015, PNAS. Shark depths: Andrzejaczek and others 2022, Science Advances. Leaps: Halsey and Iosilevskii 2020, Journal of Experimental Biology, and Johnston and others 2018. Hammerheads on their side: Payne and others 2016. Megalodon: Shimada and others 2025, Palaeontologia Electronica.</p>
   <button id="shut">Close</button>
+</dialog>
+<dialog id="log">
+  <h2 tabindex="-1" autofocus>Logbook</h2>
+  <p id="logsum"></p>
+  <p id="logfact" aria-live="polite"></p>
+  <div id="logbody"></div>
+  <button id="logshut">Close</button>
+</dialog>
+<dialog id="news">
+  <h2 tabindex="-1" autofocus>What’s new</h2>
+  <h3>Storms, currents and more animals<small>27 December 2026</small></h3><ul><li>Storms come in now and then. Go deeper and it is calm.</li><li>A current runs along the reef and the kelp coast and carries you along.</li><li>Walrus and polar bear in the Arctic, sea lions on the kelp coast.</li><li>A cleaning station on the reef, where mantas wait their turn.</li><li>One switch in Settings turns storms and currents off.</li></ul><h3>The trench, and day and night<small>26 December 2026</small></h3><ul><li>The sun moves. Nights are dark, with glowing plankton.</li><li>A trench 8,300 m deep off the reef. Ride the submersible to the bottom.</li><li>Hot vents, giant squid, ringed seals and deep sea jellyfish.</li><li>Bubble net feeding, an orca chase, bait balls and a whale fall.</li><li>Four schools of fish at once, of twelve kinds.</li><li>The Logbook: 104 things to find.</li></ul><h3>Controls and looks<small>26 December 2026</small></h3><ul><li>Look where you want to go: drag to look, and the animal follows.</li><li>Settings: graphics, look speed, FPS counter.</li><li>Truer colours on every animal.</li><li>Runs lighter on phones.</li></ul>
+  <button id="newsshut">Close</button>
+</dialog>
+<dialog id="set">
+  <h2 tabindex="-1" autofocus>Settings</h2>
+  <dl>
+    <div><dt>Graphics<small>Auto lowers the detail by itself when the game runs slowly.</small></dt><dd><button id="quality">Auto</button></dd></div>
+    <div><dt>Look speed<small>How far a drag of the mouse or your thumb turns the view.</small></dt><dd><button id="feel">Normal</button></dd></div>
+    <div><dt>Up and down</dt><dd><button id="flip">Drag up to look up</button></dd></div>
+    <div><dt>Time of day<small>The day takes about twelve minutes, the night about three.</small></dt><dd><button id="skyb">Day and night</button></dd></div>
+    <div><dt>Storms and currents<small>A storm now and then, and a stream of moving water that carries you along.</small></dt><dd><button id="wildb">On</button></dd></div>
+    <div><dt>FPS counter<small>Frames a second, shown while you swim.</small></dt><dd><button id="fpsb">Off</button></dd></div>
+  </dl>
+  <button id="done">Done</button>
 </dialog>
 <noscript><p style="position:fixed;inset:0;display:grid;place-items:center">This game needs JavaScript.</p></noscript>
 <script type="module" src="js/main.js"></script>

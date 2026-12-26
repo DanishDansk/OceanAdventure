@@ -1,6 +1,6 @@
 // The ones who come along. Each has a place where they live, a true thing about their kind,
 // and a spot beside Puddle once they have met him.
-import * as THREE from '../vendor/three.module.min.js';
+import * as THREE from '../../vendor/three.module.min.js';
 import { TAU, clamp, lerp, damp, smooth, wrap, turn } from './util.js';
 import { PLACES, ground, slope } from './world.js';
 import { U, waveAt } from './water.js';

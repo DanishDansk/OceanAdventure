@@ -1,9 +1,10 @@
 // The rest of the neighbourhood: schools of fish, garden eels, jellyfish, birds, the bubble lift, and the current.
-import * as THREE from '../vendor/three.module.min.js';
+import * as THREE from '../../vendor/three.module.min.js';
 import { W, TAU, clamp, lerp, damp, smooth, wrap, rng } from './util.js';
 import { PLACES, ground } from './world.js';
 import { U, material } from './water.js';
 import { Shape, creature, hex, mix } from './shapes.js';
+import { Neighbours } from './neighbours.js';
 
 const P = PLACES;
 
@@ -641,6 +642,7 @@ export class Life {
     this.birds = birds(scene);
     this.lift = liftBubbles(scene, small);
     this.current = current(scene);
+    this.near = new Neighbours(scene, { small });
     this.M = new THREE.Matrix4();
     this.E = new THREE.Euler(0, 0, 0, 'YXZ');
     this.Q = new THREE.Quaternion();
@@ -651,6 +653,7 @@ export class Life {
     const c = U.uCam.value,
       near = (x, z) => [c.x + wrap(x - c.x), c.z + wrap(z - c.z)];
     for (const s of this.schools) s.update(dt, t, hero, c);
+    this.near.update(dt, t, hero, c);
     {
       const [x, z] = near(P.eels.x, P.eels.z),
         m = this.eels.m;

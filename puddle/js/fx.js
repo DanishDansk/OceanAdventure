@@ -1,5 +1,5 @@
 // Bubbles, spray, puffs of sand, glowing plankton, and rings on the water.
-import * as THREE from '../vendor/three.module.min.js';
+import * as THREE from '../../vendor/three.module.min.js';
 import { TAU, rng } from './util.js';
 import { U, material } from './water.js';
 

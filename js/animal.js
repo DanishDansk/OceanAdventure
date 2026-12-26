@@ -1,7 +1,7 @@
 // An animal on screen: loads its model, bends it along its backbone, and lights its skin.
 // The model files hold one half of the body; the other half is its mirror image.
 import * as THREE from '../vendor/three.module.min.js';
-import { TAU, clamp, lerp, smooth, ease } from './util.js';
+import { TAU, clamp } from './util.js';
 import { U, material } from './water.js';
 
 export const JOINTS = 26;

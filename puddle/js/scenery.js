@@ -1,5 +1,5 @@
 // Things that stay put: seagrass, coral, rocks, mangroves, and the landmarks.
-import * as THREE from '../vendor/three.module.min.js';
+import * as THREE from '../../vendor/three.module.min.js';
 import { W, TAU, clamp, lerp, smooth, wrap, noise, rng } from './util.js';
 import { PLACES, ground, slope, read, grass, reef, solid } from './world.js';
 import { U, material } from './water.js';

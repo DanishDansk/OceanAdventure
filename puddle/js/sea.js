@@ -1,5 +1,5 @@
 // The sea itself: seabed, surface, sky, sunbeams, drifting specks, and the marks Puddle leaves in the sand.
-import * as THREE from '../vendor/three.module.min.js';
+import * as THREE from '../../vendor/three.module.min.js';
 import { W, TAU, clamp, lerp, smooth, wrap, noise, rng } from './util.js';
 import { N, CELL, height, grass, mud, reef } from './world.js';
 import { U, COMMON, material } from './water.js';

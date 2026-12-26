@@ -1,5 +1,9 @@
-// Mouse, keys, touch and gamepad, all turned into the same four things:
-// x (turn, -1..1), y (up and down, -1..1), swim (0..1, or -1 to slow down) and puff (sprint, true while held).
+// Mouse, keys, touch and gamepad, all turned into the same few things:
+//   look   how far you turned your head since last asked, in radians (see take)
+//   turn   a steady turn to one side, -1..1          climb  the same, up and down
+//   swim   how hard to swim, 0..1, or -1 to slow down
+//   puff   sprint, true while held
+// You look where you want to go and the animal swims there. Nothing springs back when you let go.
 import { clamp, ease as damp } from './util.js';
 
 const KEYS = {
@@ -17,31 +21,34 @@ const KEYS = {
   ShiftLeft: 'puff',
   ShiftRight: 'puff',
 };
+const MOUSE = 0.0024, // radians of looking for each pixel the mouse moves
+  FINGER = 0.0058; // and for each pixel a finger drags: a thumb across a phone turns you about halfway round
 
 export class Input {
   constructor(canvas, stick, button) {
     Object.assign(this, {
-      x: 0,
-      y: 0,
+      turn: 0,
+      climb: 0,
       swim: 0,
       puff: false,
       on: false,
-      flip: false,
+      flip: false, // drag down to look up
       touch: matchMedia('(pointer: coarse)').matches,
-      used: 0,
       keys: {},
-      mouse: null,
+      mouse: null, // the left button is down
       right: false,
-      thumb: null,
-      second: null,
+      thumb: null, // the finger on the stick
+      eye: null, // the finger that looks around
       press: false,
       at: [innerWidth / 2, innerHeight / 2],
-      grab: null,
+      lx: 0,
+      ly: 0,
       kx: 0,
       ky: 0,
       go: 0,
       onKey: null,
     });
+    this.canvas = canvas;
     this.stick = stick;
     this.nub = stick.firstElementChild;
     this.button = button;
@@ -52,17 +59,26 @@ export class Input {
         if (e.button === 2) this.right = true;
         else if (e.button === 0) this.mouse = true;
         this.at = [e.clientX, e.clientY];
+        // keep the pointer in the game, so looking around never runs into the edge of the screen
+        if (!this.locked) {
+          try {
+            canvas.requestPointerLock?.()?.catch?.(() => {});
+          } catch {
+            /* not allowed here: dragging still works */
+          }
+        }
       } else {
         this.setTouch(true);
-        if (!this.thumb) {
+        // the left side of the screen swims, the rest looks around
+        if (!this.thumb && e.clientX < innerWidth * 0.42) {
           this.thumb = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 };
           stick.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
           this.nub.style.transform = '';
           stick.classList.add('on');
-        } else if (!this.second) this.second = e.pointerId;
+        } else if (!this.eye) this.eye = { id: e.pointerId, x: e.clientX, y: e.clientY };
       }
       try {
-        canvas.setPointerCapture(e.pointerId);
+        if (!this.locked) canvas.setPointerCapture(e.pointerId);
       } catch {
         /* the pointer has already gone */
       }
@@ -71,6 +87,18 @@ export class Input {
     const move = e => {
       if (e.pointerType === 'mouse') {
         this.at = [e.clientX, e.clientY];
+        if (this.on && (this.locked || this.mouse)) {
+          this.lx += (e.movementX || 0) * MOUSE;
+          this.ly -= (e.movementY || 0) * MOUSE;
+        }
+        return;
+      }
+      const s = this.eye;
+      if (s && s.id === e.pointerId) {
+        this.lx += (e.clientX - s.x) * FINGER;
+        this.ly -= (e.clientY - s.y) * FINGER;
+        s.x = e.clientX;
+        s.y = e.clientY;
         return;
       }
       const t = this.thumb;
@@ -104,13 +132,14 @@ export class Input {
         this.thumb = null;
         stick.classList.remove('on');
       }
-      if (this.second === e.pointerId) this.second = null;
+      if (this.eye?.id === e.pointerId) this.eye = null;
     };
     canvas.addEventListener('pointerdown', down);
     addEventListener('pointermove', move);
     addEventListener('pointerup', up);
     addEventListener('pointercancel', up);
     canvas.addEventListener('contextmenu', e => e.preventDefault());
+    document.addEventListener('pointerlockchange', () => this.onLock?.(this.locked));
     const hold = v => e => {
       if (!this.on && v) return;
       this.press = v;
@@ -132,7 +161,6 @@ export class Input {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const k = KEYS[e.code];
       if (this.on && k) {
-        if (!e.repeat && k === 'go') this.grab = [...this.at];
         this.keys[k] = true;
         if (!e.repeat) this.setTouch(false);
         e.preventDefault();
@@ -145,6 +173,13 @@ export class Input {
     addEventListener('blur', () => this.release());
     document.addEventListener('visibilitychange', () => document.hidden && this.release());
   }
+  get locked() {
+    return document.pointerLockElement === this.canvas;
+  }
+  // give the mouse pointer back, for the buttons and the menu
+  free() {
+    if (this.locked) document.exitPointerLock?.();
+  }
   setTouch(v) {
     if (this.touch !== v) {
       this.touch = v;
@@ -153,22 +188,26 @@ export class Input {
   }
   release() {
     this.keys = {};
-    this.kx = this.ky = this.x = this.y = this.go = 0;
+    this.kx = this.ky = this.turn = this.climb = this.go = this.lx = this.ly = 0;
     this.mouse = null;
     this.right = false;
-    this.thumb = this.second = null;
+    this.thumb = this.eye = null;
     this.press = false;
     this.button.classList.remove('held');
     this.stick.classList.remove('on');
   }
-  // Everything ends up as three smooth numbers: turn, climb and how hard to swim (0 to 1).
+  // how far you have looked round and up since the last time this was asked
+  take() {
+    const a = this.lx,
+      b = this.ly * (this.flip ? -1 : 1);
+    this.lx = this.ly = 0;
+    return [a, b];
+  }
+  // Everything else ends up as smooth numbers: turn, climb and how hard to swim (0 to 1).
   // A small push of the stick is a slow, gentle swim. Only a full push is fast.
   read(dt) {
     const k = this.keys,
-      w = innerWidth,
-      h = innerHeight,
-      r = Math.min(w, h),
-      puff = !!k.puff || this.right || this.press || this.second !== null;
+      puff = !!k.puff || this.right || this.press;
     let x = 0,
       y = 0,
       go = 0,
@@ -177,54 +216,54 @@ export class Input {
     // keys are all or nothing, so they ease in over about a third of a second
     this.kx = damp(this.kx, (k.right ? 1 : 0) - (k.left ? 1 : 0), 4.2, dt);
     this.ky = damp(this.ky, (k.up ? 1 : 0) - (k.down ? 1 : 0), 4.2, dt);
-    x += this.kx * 0.72;
-    y += this.ky * 0.72;
-    if (k.go) go = 0.8;
+    x += this.kx * 0.8;
+    y += this.ky * 0.8;
+    if (k.go || this.mouse) go = 0.8;
     if (k.back) stop = true;
-    if (!go && (k.up || k.down)) go = 0.55;
-    const stick = (a, b, dead) => {
-      // dead zone and curve on the length, so the direction is never bent
-      const m = Math.hypot(a, b),
-        t = clamp((m - dead) / (1 - dead)),
-        c = m > 1e-4 ? (t * (0.38 + 0.62 * t * t)) / m : 0;
-      return [a * c, b * c, t];
+    // dead zone, then a curve, so the middle of a stick is calm
+    const curve = (v, dead) => {
+      const t = clamp((Math.abs(v) - dead) / (1 - dead));
+      return Math.sign(v) * t * (0.38 + 0.62 * t * t);
     };
-    if (this.mouse || (k.go && this.grab && !this.touch)) {
-      const from = this.mouse ? [w / 2, h / 2] : this.grab,
-        [a, b, t] = stick(clamp((this.at[0] - from[0]) / (r * 0.48), -1, 1), clamp(-(this.at[1] - from[1]) / (r * 0.48), -1, 1), 0.07);
-      x += a;
-      y += b;
-      if (this.mouse) go = Math.max(go, 0.5 + 0.5 * t * t);
-    }
     if (this.thumb) {
-      const [a, b, t] = stick(this.thumb.x, this.thumb.y, 0.12);
-      x += a;
-      y += b;
-      go = Math.max(go, t);
+      // the stick: up to swim, sideways to turn, down to slow
+      x += curve(this.thumb.x, 0.2) * 0.85;
+      const f = this.thumb.y,
+        m = Math.hypot(this.thumb.x, f);
+      if (f < -0.55 && Math.abs(this.thumb.x) < 0.5) stop = true;
+      else go = Math.max(go, clamp((m - 0.12) / 0.88) * (f > -0.3 ? 1 : 0.5));
+    }
+    if (this.mouse && !this.locked) {
+      // without a held pointer the mouse stops at the edge of the window, so the edge keeps turning you
+      const ex = this.at[0] / innerWidth,
+        ey = this.at[1] / innerHeight;
+      x += ex > 0.94 ? 0.6 : ex < 0.06 ? -0.6 : 0;
+      y += ey < 0.06 ? 0.5 : ey > 0.94 ? -0.5 : 0;
     }
     try {
       for (const g of navigator.getGamepads?.() || []) {
         if (!g || !g.connected || g.axes.length < 2) continue;
-        const [a, b, t] = stick(g.axes[0], -g.axes[1], 0.15);
-        x += a;
-        y += b;
-        go = Math.max(go, t, g.buttons[7]?.value || 0);
-        if (g.buttons[0]?.pressed) pad = true;
+        x += curve(g.axes[0], 0.18) * 0.85;
+        if (g.axes[1] > 0.6) stop = true;
+        else go = Math.max(go, clamp((Math.hypot(g.axes[0], g.axes[1]) - 0.15) / 0.85), g.buttons[7]?.value || 0);
+        if (g.axes.length >= 4) {
+          // the right stick looks around
+          this.lx += curve(g.axes[2], 0.15) * 2.1 * dt;
+          this.ly -= curve(g.axes[3], 0.15) * 1.5 * dt;
+        }
+        if (g.buttons[0]?.pressed || g.buttons[5]?.pressed) pad = true;
       }
     } catch {
       /* gamepads can be blocked */
     }
-    if (!this.on) x = y = go = 0;
+    if (!this.on) x = y = go = this.lx = this.ly = 0;
     // a light smoothing takes the shake out of a thumb
-    this.x = damp(this.x, clamp(x, -1, 1), 11, dt);
-    this.y = damp(this.y, clamp(y, -1, 1) * (this.flip ? -1 : 1), 11, dt);
-    this.go = damp(this.go, go, go > this.go ? 3.2 : 5, dt);
+    this.turn = damp(this.turn, clamp(x, -1, 1), 11, dt);
+    this.climb = damp(this.climb, clamp(y, -1, 1), 11, dt);
+    this.go = damp(this.go, stop ? 0 : go, go > this.go ? 3.2 : 5, dt);
     if (this.go < 0.02 && !go) this.go = 0;
     this.swim = stop && this.on ? -1 : this.go;
     this.puff = this.on && (puff || pad);
     return this;
-  }
-  get busy() {
-    return this.swim !== 0 || this.puff || Math.abs(this.kx) > 0.1;
   }
 }

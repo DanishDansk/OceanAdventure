@@ -1,5 +1,5 @@
 // Tools for modelling: everything in the game is built from these few shapes, no model files.
-import * as THREE from '../vendor/three.module.min.js';
+import * as THREE from '../../vendor/three.module.min.js';
 import { TAU, clamp, lerp, rng } from './util.js';
 import { material } from './water.js';
 

@@ -1,6 +1,6 @@
 // Anyone else who has this page open right now swims in the same sea.
 // Uses the page's live room when there is one; without it the game simply carries on alone.
-import * as THREE from '../vendor/three.module.min.js';
+import * as THREE from '../../vendor/three.module.min.js';
 import { W, clamp, wrap, turn } from './util.js';
 import { Puddle, COATS } from './puddle.js';
 

@@ -9,7 +9,18 @@ const thal = curve([[110, -12], [165, -32], [260, -78], [420, -175], [700, -335]
 const basin = curve([[0, -165], [260, -180], [900, -420], [1700, -760], [3000, -1180], [5200, -1750], [9000, -2400], [30000, -3000]]);
 
 const ridge = (x, y, s) => 1 - Math.abs(noise(x, y, s) * 2 - 1);
+// The trench: a trough more than 8 km deep that runs past the reef island on the side away from the open sea.
+// No animal here can reach the bottom of it. You go down with the research submersible.
+const TA = 3.0,
+  TRENCH = { ax: Math.cos(TA), az: Math.sin(TA), far: 5200, wide: 4600, drop: 4990 };
+const trench = (x, z) => {
+  const u = (x * TRENCH.ax + z * TRENCH.az - TRENCH.far) / TRENCH.wide;
+  return Math.abs(u) < 1 ? TRENCH.drop * (1 - u * u) ** 2 : 0;
+};
 function coral(x, z) {
+  return reef(x, z) - trench(x, z);
+}
+function reef(x, z) {
   const r = Math.hypot(x, z),
     a = Math.atan2(z, x),
     ca = Math.cos(a),
@@ -114,4 +125,13 @@ for (const f of FOSSILS) {
   Object.assign(f, { x, z, y: SEAS[f.sea].height(x, z) });
 }
 export const DEEPEST = 4200;
+// where the current runs in each sea: over which depth of sea floor, which side of the land, and which way round
+export const STREAMS = { coral: { floor: 60, side: 1.1, way: 1 }, kelp: { floor: 60, side: -0.7, way: -1 } };
+// where the submersible waits on the slope above the trench, and where it lands at the bottom
+export const RIDE = (() => {
+  let r = 600;
+  while (r < 3000 && -coral(TRENCH.ax * r, TRENCH.az * r) < 900) r += 5;
+  const at = d => [TRENCH.ax * d, coral(TRENCH.ax * d, TRENCH.az * d), TRENCH.az * d];
+  return { from: at(r), to: at(TRENCH.far), yaw: Math.atan2(TRENCH.ax, TRENCH.az), r, far: TRENCH.far, sea: 'coral' };
+})();
 export { clamp };
