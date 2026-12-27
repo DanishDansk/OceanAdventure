@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Field Season</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/field.css">
+</head>
+<body class="menu loading">
+<script>
+  // When the start screen (index.html) runs this game, use the page features it passes on.
+  try {
+    if (parent !== window && parent.bridge) window.claude = parent.bridge;
+  } catch {}
+  const switchGame = () => (parent !== window ? parent.postMessage('switch', '*') : (location.href = 'index.html'));
+</script>
+<canvas id="sea" aria-label="The sea"></canvas>
+<div id="mask"></div>
+<div id="dark"></div>
+<canvas id="trace" width="2" height="2" hidden></canvas>
+<button id="fast" hidden></button>
+
+<main id="base">
+  <header>
+    <h1>Field Season</h1>
+    <p id="when"></p>
+    <button id="switch" class="quiet" onclick="switchGame()">Switch game</button>
+    <nav id="tabs" aria-label="Pages"></nav>
+  </header>
+  <section id="page" aria-live="polite"></section>
+  <footer id="tools">
+    <button id="about" class="quiet">How it works</button>
+    <button id="settings" class="quiet">Settings</button>
+    <button id="newsb" class="quiet">What’s new</button>
+    <button id="muteb" class="quiet">Sound on</button>
+  </footer>
+</main>
+
+<div id="hud">
+  <div id="top"><span id="who"></span></div>
+  <div id="keys">
+    <button id="camb" aria-pressed="false">Camera</button>
+    <button id="slateb" aria-pressed="false" hidden>Slate</button>
+    <button id="poleb" aria-pressed="false" hidden>Tag pole</button>
+    <button id="cutb" aria-pressed="false" hidden>Shears</button>
+    <button id="zoomb" hidden>Zoom</button>
+    <button id="pause">Menu</button>
+  </div>
+  <div id="tag">
+    <div id="depth"><b>0.0</b> m</div>
+    <dl id="comp">
+      <div><dt>Dive time</dt><dd id="ctime">0:00</dd></div>
+      <div id="cndl"><dt>No-stop</dt><dd>99 min</dd></div>
+      <div><dt>Water</dt><dd id="ctemp">27 °C</dd></div>
+    </dl>
+    <div class="bar" id="gas"><span>200 bar</span><i><b></b></i></div>
+    <p id="warn"></p>
+  </div>
+  <div id="find" hidden><svg viewBox="0 0 24 24"><path d="M12 3 19 20l-7-4-7 4z"/></svg><span></span></div>
+  <div id="view" hidden><i></i><i></i><i></i><i></i><p id="hint"></p></div>
+  <div id="dot"></div>
+  <p id="aim"></p>
+  <div id="slate" hidden><h3>Fish count</h3><ul></ul><p id="tapeat"></p></div>
+  <div id="note" role="status"></div>
+  <div id="tip"></div>
+  <div id="stick"><i></i></div>
+  <button id="use" hidden>Shoot</button>
+  <button id="dash" aria-label="Sprint">Sprint</button>
+  <button id="aboard" hidden>Climb aboard</button>
+</div>
+
+<div id="rig">
+  <p id="rhead"><b id="rsite"></b><span>REC</span><span id="rtime">00:00 of 60:00</span></p>
+  <div id="rpanel">
+    <h3>Sharks on the tape</h3>
+    <div id="rlist"></div>
+    <p id="rsay"></p>
+    <div class="row"><button id="rfast">Faster</button><button id="rstop" class="soft">Stop the tape</button></div>
+  </div>
+</div>
+
+<div id="rov">
+  <p id="vhead"><b id="vsite"></b><span>ROV</span></p>
+  <div id="vkeys"><button id="vgrab">Film</button><button id="vup">Recover</button></div>
+  <div id="vread">
+    <ul id="vtasks"></ul>
+    <dl>
+      <div><dt>Depth</dt><dd id="vdepth"></dd></div>
+      <div><dt>Off the bottom</dt><dd id="valt"></dd></div>
+      <div><dt>Heading</dt><dd id="vhdg"></dd></div>
+      <div><dt>Probe</dt><dd id="vtemp"></dd></div>
+      <div><dt>Tether</dt><dd id="vline"></dd></div>
+    </dl>
+  </div>
+  <p id="vfind"></p>
+</div>
+
+<dialog id="bench">
+  <h2 tabindex="-1" autofocus id="wname"></h2>
+  <div id="wbody"></div>
+  <div class="row" id="wrow"></div>
+</dialog>
+<dialog id="brief">
+  <h2 tabindex="-1" autofocus id="bname"></h2>
+  <p id="btext"></p>
+  <dl id="bplan"></dl>
+  <div id="bgas"></div>
+  <p id="bwarn"></p>
+  <div class="row"><button id="bgo">Start the dive</button><button id="bno" class="soft">Not now</button></div>
+</dialog>
+<dialog id="after">
+  <h2 tabindex="-1" autofocus id="aname"></h2>
+  <div id="abody"></div>
+  <div class="row"><button id="anext">Carry on</button></div>
+</dialog>
+<dialog id="match">
+  <h2 tabindex="-1" autofocus id="mname">Whose is it?</h2>
+  <p id="mtext"></p>
+  <div id="mine"></div>
+  <div id="cands"></div>
+  <p id="msay" aria-live="polite"></p>
+  <div class="row"><button id="mnew">New animal</button><button id="mnext" hidden>Next</button></div>
+</dialog>
+<dialog id="stop">
+  <h2 tabindex="-1" autofocus>Dive paused</h2>
+  <p id="stopt"></p>
+  <div class="col">
+    <button id="resume">Back to the dive</button>
+    <button id="stophow" class="soft">How it works</button>
+    <button id="stopset" class="soft">Settings</button>
+    <button id="abort" class="soft">Call off the dive</button>
+    <button class="soft" onclick="switchGame()">Switch game</button>
+  </div>
+</dialog>
+<dialog id="info">
+  <h2 tabindex="-1" autofocus>How it works</h2>
+  <p>You are a marine biologist with a small boat, a camera and a slate. Pick a job from the board, dive, and bring back data. Nothing here is hunted, caught or fed.</p>
+  <h3>Controls</h3>
+  <p id="controls"></p>
+  <h3>Diving</h3>
+  <p><strong>Gas.</strong> The tank holds 200 bar. Every breath at depth takes more gas than at the surface: twice as much at 10 m, four times at 30 m. Sprinting more than doubles it again. Be back on the boat with 50 bar.</p>
+  <p><strong>Nitrogen.</strong> Under pressure your body soaks up nitrogen. The dive computer works out how long you can stay before you would need stops on the way up. It runs the Bühlmann ZH-L16C model, the same sums most real dive computers use, and it remembers your earlier dives of the day.</p>
+  <p><strong>The way up.</strong> You rise no faster than nine metres a minute, unless you sprint for the surface, which is how divers get hurt. After any dive deeper than ten metres, wait three minutes at about five metres before you surface. The orange float on the line marks the spot.</p>
+  <p><strong>Depth.</strong> You start cleared to 18 m. Clean dives earn 30 m and then 40 m. Below about 30 m nitrogen dulls the mind.</p>
+  <h3>The science</h3>
+  <p><strong>Photo ID.</strong> Many animals carry marks that never change: spots, scars, the edge of a fin. A clear photograph of the right part of the body names the animal. Come in slowly and from the side. An animal that is rushed leaves.</p>
+  <p><strong>Counting a population.</strong> Photograph animals on one day, then see how many of them turn up again on later days. The fewer you see again, the more there must be. That is mark and recapture, and it works without ever touching the animal.</p>
+  <p><strong>Fish counts.</strong> Swim slowly along the tape and tally every fish within 2.5 m either side and 5 m above it. Wary fish bolt if you rush, and then they are missed. Counts inside and outside the reserve show what fishing does.</p>
+  <h3>The instruments</h3>
+  <p>Buy them on the Kit page. Each adds a job to the board the next morning.</p>
+  <p><strong>Tags.</strong> A satellite tag on a short tether, set under the skin with a pole. It reports a position each night and the deepest dive of the day, until it works loose. Photograph the animal first, so the track has a name.</p>
+  <p><strong>Hydrophone.</strong> An underwater microphone. The recording is drawn as a picture: up is higher pitch, right is later, brighter is louder. Every kind of noise has its own shape, and you put a name to each one.</p>
+  <p><strong>Baited camera.</strong> A camera on the sea bed with bait in front of it. You read the tape for MaxN, the most of one kind in view at one moment, so that no shark is counted twice.</p>
+  <p><strong>Water.</strong> A CTD reads temperature, oxygen and plankton from the surface down. Then a bottle of water goes to the lab, which reads the DNA that animals have shed into it.</p>
+  <p><strong>The ROV.</strong> After six dives the research ship lends you its robot. It starts at the sea floor, on 120 m of tether from its cage. Drive it the way you swim, film what the list asks for, and hold the probe in the vent smoke to take its temperature.</p>
+  <p><strong>Rescues.</strong> Now and then a turtle is reported tangled in a lost net. Come in slowly, take out the shears and cut each of the five pale knots from arm’s reach while holding still. Its air is running out, and it runs out faster if you frighten it.</p>
+  <h3>How real is it?</h3>
+  <p>The animals, their marks, the methods and the dive physics are real. The numbers of animals, the place names and the money are made up, and so are the tracks, recordings and DNA lists, which are built from what is known about each animal. White sharks are really tagged from the boat, not by a diver. To keep a dive to a sensible length the dive computer’s clock runs three times fast: you can set it to real time in Settings. Weights worked out from fish lengths use typical values for each family and are estimates.</p>
+  <button id="shut">Close</button>
+</dialog>
+<dialog id="news">
+  <h2 tabindex="-1" autofocus>What’s new</h2>
+  <h3>The deep, and a rescue<small>27 December 2026</small></h3><ul><li>After six dives the research ship lends you its ROV. Fly it to a whale skeleton a kilometre down, and to the hot vents below that.</li><li>Hold the probe in black vent smoke and read hundreds of degrees, a body length from water at 2 °C.</li><li>Rescue jobs: cut a green turtle out of a drifting ghost net before its air runs out.</li><li>Feeding frenzies round bait balls are now a rare sight, as they are in a real sea.</li></ul>
+  <h3>Instruments<small>27 December 2026</small></h3><ul><li>Satellite tags for whale sharks, mantas and white sharks, with a chart of where each one goes.</li><li>A hydrophone: recordings drawn as pictures of sound, and you say what made each noise.</li><li>A baited camera on the sea bed that brings the sharks to you.</li><li>A CTD for the water itself, and DNA from a bottle of sea water.</li><li>All four are on the Kit page, with new sections on the Data page.</li><li>Turtles and mantas no longer shy away before you can photograph them.</li></ul>
+  <h3>The first season<small>27 December 2026</small></h3><ul><li>A third game: you are the biologist, diving from a small boat.</li><li>A dive computer with real gas and nitrogen sums.</li><li>Photo ID for eight animals, with a catalogue you build yourself and a population estimate that sharpens as you see animals again.</li><li>Fish counts along a tape, inside and outside a marine reserve.</li><li>Ten dive sites on the coral island and the kelp coast.</li></ul>
+  <button id="newsshut">Close</button>
+</dialog>
+<dialog id="set">
+  <h2 tabindex="-1" autofocus>Settings</h2>
+  <dl>
+    <div><dt>Graphics<small>Auto lowers the detail by itself when the game runs slowly.</small></dt><dd><button id="quality">Auto</button></dd></div>
+    <div><dt>Look speed<small>How far a drag of the mouse or your thumb turns the view.</small></dt><dd><button id="feel">Normal</button></dd></div>
+    <div><dt>Up and down</dt><dd><button id="flip">Drag up to look up</button></dd></div>
+    <div><dt>Dive clock<small>Three times fast keeps a dive to about ten minutes. Real time is for the patient.</small></dt><dd><button id="clockb">3 times fast</button></dd></div>
+    <div><dt>Start again<small>Wipes the catalogue, the counts and the dive log on this device.</small></dt><dd><button id="wipe">Start again</button></dd></div>
+  </dl>
+  <button id="done">Done</button>
+</dialog>
+<noscript><p style="position:fixed;inset:0;display:grid;place-items:center">This game needs JavaScript.</p></noscript>
+<script type="module" src="js/field/main.js"></script>
+</body>
+</html>

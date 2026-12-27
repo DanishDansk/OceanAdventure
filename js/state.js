@@ -35,6 +35,7 @@ export const G = {
   snap: true, // the camera jumps straight to its place on the next frame
   swam: false,
   ride: false, // going down the trench with the submersible
+  field: false, // the marine biologist game is running on this engine, and keeps its own records
   look: { yaw: 0, pitch: 0 }, // where you are looking, which is where the animal heads when you swim
   pick: first, // the animal chosen in the main menu
   kind: BY[first].kind, // the open tab of the main menu

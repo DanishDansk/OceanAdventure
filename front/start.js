@@ -1,5 +1,5 @@
 // The start screen: choose a game, run it in a frame of its own, and come back here to switch.
-const GAMES = { 'play-puddle': ['puddle', 'puddle/index.html', 'Puddle at Sea'], 'play-deep-time': ['deep', 'deep.html', 'Deep Time'] },
+const GAMES = { 'play-puddle': ['puddle', 'puddle/index.html', 'Puddle at Sea'], 'play-deep-time': ['deep', 'deep.html', 'Deep Time'], 'play-field-season': ['field', 'field.html', 'Field Season'] },
   body = document.body,
   choose = document.getElementById('choose');
 let frame = null, // the running game

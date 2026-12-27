@@ -11,6 +11,7 @@ a img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-p
 a::after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,var(--low) 22%,transparent 62%)}
 #puddle{--low:rgba(6,92,106,.92);font-family:'Sour Gummy',system-ui,sans-serif}
 #deep{--low:rgba(3,26,62,.9)}
+#field{--low:rgba(2,38,50,.92)}
 .text{position:absolute;z-index:1;left:0;right:0;bottom:0;padding:0 clamp(20px,4.5vw,64px) clamp(24px,6vh,60px);display:grid;justify-items:start;gap:14px}
 strong{font-size:clamp(40px,min(6.4vw,10.5vh),92px);line-height:.88;font-weight:800;font-stretch:112%;letter-spacing:-.02em}
 #puddle strong{font-weight:900;font-stretch:125%;color:#fff5df}
@@ -34,4 +35,8 @@ iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:#04222f
 #back{position:fixed;z-index:3;top:20px;left:20px;min-height:46px;padding:0 20px;border:0;border-radius:9px;font:600 16px Archivo,system-ui,sans-serif;background:#04222f;color:#fff;cursor:pointer}
 @media(orientation:portrait){#choose{flex-direction:column}h1{top:14px;font-size:20px;padding:10px 18px}claude-share{top:12px;right:12px}.text{padding-bottom:22px;gap:9px}strong{font-size:clamp(32px,9.6vw,84px)}#puddle strong{font-size:clamp(26px,8.7vw,84px);white-space:nowrap}#puddle img{top:-15%;height:115%}#puddle strong br{display:none}.line{font-size:16px}#puddle .line{font-size:18px}.play{min-height:48px;font-size:18px}a::after{background:linear-gradient(0deg,var(--low) 34%,transparent 78%)}a img{object-position:50% 34%}}
 @media(max-height:460px) and (orientation:landscape){h1{top:10px;font-size:17px;padding:9px 16px}.text{padding-bottom:16px;gap:8px}strong{font-size:38px}#puddle strong br{display:none}.line{font-size:15px}#puddle .line{font-size:16px}.play{min-height:46px;font-size:17px}}
+@media(orientation:landscape){strong{font-size:clamp(34px,min(4.9vw,10.5vh),80px)}.text{padding-inline:clamp(16px,2.6vw,44px)}.line{font-size:17px}}
+@media(orientation:portrait){.text{padding-bottom:14px;gap:6px}strong{font-size:clamp(28px,8.4vw,72px)}strong br{display:none}.line{font-size:15px}#puddle .line{font-size:16px}.play{min-height:42px;font-size:16.5px;padding:0 22px}#puddle .play{font-size:18px}a::after{background:linear-gradient(0deg,var(--low) 46%,transparent 92%)}}
+@media(orientation:portrait) and (max-height:700px){.line{display:none}}
+@media(orientation:portrait){#field img{object-position:60% 62%}}
 @media(prefers-reduced-motion:reduce){*,*::after{transition:none!important}}

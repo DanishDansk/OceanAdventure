@@ -100,7 +100,7 @@ export function weather(dt, steps) {
       fx.put(0, x, waveAt(x, z) + 0.04, z, 0, 1.1, 0, 0.05, 0.3);
     }
   }
-  if (storm > 0.95 && play && !met.has('!storm')) {
+  if (storm > 0.95 && play && !G.field && !met.has('!storm')) {
     met.add('!storm');
     keep();
     sound.found();
